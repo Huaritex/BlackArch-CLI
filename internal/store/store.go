@@ -1,0 +1,621 @@
+// Package store gestiona la persistencia en SQLite (catálogo, cache de
+// traducciones y estado local).
+package store
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	_ "modernc.org/sqlite"
+)
+
+// ErrToolNotFound se retorna cuando no existe una herramienta con el nombre
+// solicitado.
+var ErrToolNotFound = errors.New("herramienta no encontrada")
+
+// schema define las tablas y triggers necesarios para el catálogo, el cache
+// de manuales traducidos y los favoritos del usuario. Se ejecuta de forma
+// idempotente (CREATE ... IF NOT EXISTS) en cada Open.
+const schema = `
+CREATE TABLE IF NOT EXISTS tools (
+	id          INTEGER PRIMARY KEY AUTOINCREMENT,
+	name        TEXT NOT NULL UNIQUE,
+	version     TEXT NOT NULL,
+	description TEXT NOT NULL,
+	category    TEXT NOT NULL,
+	homepage    TEXT NOT NULL,
+	updated_at  TIMESTAMP NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS categories (
+	name       TEXT PRIMARY KEY,
+	tool_count INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS docs_cache (
+	content_hash    TEXT NOT NULL,
+	lang            TEXT NOT NULL,
+	tool_name       TEXT NOT NULL DEFAULT '',
+	original_text   TEXT NOT NULL,
+	translated_text TEXT NOT NULL,
+	source_type     TEXT NOT NULL DEFAULT '',
+	fetched_at      TIMESTAMP NOT NULL,
+	PRIMARY KEY (content_hash, lang)
+);
+
+CREATE TABLE IF NOT EXISTS favorites (
+	tool_name TEXT PRIMARY KEY,
+	added_at  TIMESTAMP NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS search_history (
+	id         INTEGER PRIMARY KEY AUTOINCREMENT,
+	query      TEXT NOT NULL,
+	created_at TIMESTAMP NOT NULL
+);
+
+CREATE VIRTUAL TABLE IF NOT EXISTS tools_fts USING fts5(
+	name,
+	description,
+	category,
+	content='tools',
+	content_rowid='id'
+);
+
+CREATE TRIGGER IF NOT EXISTS tools_ai AFTER INSERT ON tools BEGIN
+	INSERT INTO tools_fts(rowid, name, description, category)
+	VALUES (new.id, new.name, new.description, new.category);
+END;
+
+CREATE TRIGGER IF NOT EXISTS tools_ad AFTER DELETE ON tools BEGIN
+	INSERT INTO tools_fts(tools_fts, rowid, name, description, category)
+	VALUES ('delete', old.id, old.name, old.description, old.category);
+END;
+
+CREATE TRIGGER IF NOT EXISTS tools_au AFTER UPDATE ON tools BEGIN
+	INSERT INTO tools_fts(tools_fts, rowid, name, description, category)
+	VALUES ('delete', old.id, old.name, old.description, old.category);
+	INSERT INTO tools_fts(rowid, name, description, category)
+	VALUES (new.id, new.name, new.description, new.category);
+END;
+`
+
+// Tool es la representación de una herramienta del catálogo tal como se
+// persiste en SQLite.
+type Tool struct {
+	Name        string
+	Version     string
+	Description string
+	Category    string
+	Homepage    string
+}
+
+// DB envuelve la conexión SQLite y expone las operaciones de persistencia
+// del catálogo.
+type DB struct {
+	conn *sql.DB
+}
+
+// Open abre (o crea) la base SQLite en dsn y aplica el esquema. dsn puede
+// ser una ruta a archivo o ":memory:" para bases en memoria (útil en tests).
+func Open(ctx context.Context, dsn string) (*DB, error) {
+	conn, err := sql.Open("sqlite", dsn)
+	if err != nil {
+		return nil, fmt.Errorf("store: abrir sqlite: %w", err)
+	}
+
+	// modernc.org/sqlite no soporta bien accesos concurrentes de escritura;
+	// una sola conexión evita errores de "database is locked".
+	conn.SetMaxOpenConns(1)
+
+	if err := conn.PingContext(ctx); err != nil {
+		conn.Close()
+		return nil, fmt.Errorf("store: conectar a sqlite: %w", err)
+	}
+
+	db := &DB{conn: conn}
+	if err := db.migrate(ctx); err != nil {
+		conn.Close()
+		return nil, fmt.Errorf("store: migrar esquema: %w", err)
+	}
+
+	return db, nil
+}
+
+// Close cierra la conexión subyacente.
+func (db *DB) Close() error {
+	if err := db.conn.Close(); err != nil {
+		return fmt.Errorf("store: cerrar conexión: %w", err)
+	}
+	return nil
+}
+
+func (db *DB) migrate(ctx context.Context) error {
+	if _, err := db.conn.ExecContext(ctx, schema); err != nil {
+		return fmt.Errorf("store: aplicar esquema: %w", err)
+	}
+	if err := db.ensureDocsCacheSourceType(ctx); err != nil {
+		return fmt.Errorf("store: migrar docs_cache.source_type: %w", err)
+	}
+	return nil
+}
+
+// ensureDocsCacheSourceType agrega la columna source_type a docs_cache si la
+// base fue creada antes de que existiera (SQLite no soporta
+// "ALTER TABLE ... ADD COLUMN IF NOT EXISTS"). En bases nuevas la columna ya
+// viene del CREATE TABLE y esto es un no-op.
+func (db *DB) ensureDocsCacheSourceType(ctx context.Context) error {
+	rows, err := db.conn.QueryContext(ctx, `PRAGMA table_info(docs_cache)`)
+	if err != nil {
+		return fmt.Errorf("inspeccionar columnas de docs_cache: %w", err)
+	}
+	defer rows.Close()
+
+	var hasSourceType bool
+	for rows.Next() {
+		var (
+			cid        int
+			name       string
+			colType    string
+			notNull    int
+			defaultVal sql.NullString
+			pk         int
+		)
+		if err := rows.Scan(&cid, &name, &colType, &notNull, &defaultVal, &pk); err != nil {
+			return fmt.Errorf("leer columna de docs_cache: %w", err)
+		}
+		if name == "source_type" {
+			hasSourceType = true
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("iterar columnas de docs_cache: %w", err)
+	}
+
+	if hasSourceType {
+		return nil
+	}
+
+	if _, err := db.conn.ExecContext(ctx, `ALTER TABLE docs_cache ADD COLUMN source_type TEXT NOT NULL DEFAULT ''`); err != nil {
+		return fmt.Errorf("agregar columna source_type: %w", err)
+	}
+	return nil
+}
+
+// UpsertTools inserta o actualiza tools dentro de una única transacción y
+// recalcula los contadores de categories a partir del estado resultante.
+func (db *DB) UpsertTools(ctx context.Context, tools []Tool) error {
+	tx, err := db.conn.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("store: iniciar transacción: %w", err)
+	}
+	defer tx.Rollback()
+
+	stmt, err := tx.PrepareContext(ctx, `
+		INSERT INTO tools (name, version, description, category, homepage, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?)
+		ON CONFLICT(name) DO UPDATE SET
+			version     = excluded.version,
+			description = excluded.description,
+			category    = excluded.category,
+			homepage    = excluded.homepage,
+			updated_at  = excluded.updated_at
+	`)
+	if err != nil {
+		return fmt.Errorf("store: preparar upsert de tools: %w", err)
+	}
+	defer stmt.Close()
+
+	now := time.Now().UTC()
+	for _, t := range tools {
+		if _, err := stmt.ExecContext(ctx, t.Name, t.Version, t.Description, t.Category, t.Homepage, now); err != nil {
+			return fmt.Errorf("store: upsert tool %q: %w", t.Name, err)
+		}
+	}
+
+	if _, err := tx.ExecContext(ctx, `
+		INSERT INTO categories (name, tool_count)
+		SELECT category, COUNT(*) FROM tools GROUP BY category
+		ON CONFLICT(name) DO UPDATE SET tool_count = excluded.tool_count
+	`); err != nil {
+		return fmt.Errorf("store: actualizar categories: %w", err)
+	}
+
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("store: confirmar transacción: %w", err)
+	}
+
+	return nil
+}
+
+// Stats devuelve la cantidad total de herramientas y categorías registradas.
+func (db *DB) Stats(ctx context.Context) (toolCount int, categoryCount int, err error) {
+	if err = db.conn.QueryRowContext(ctx, `SELECT COUNT(*) FROM tools`).Scan(&toolCount); err != nil {
+		return 0, 0, fmt.Errorf("store: contar tools: %w", err)
+	}
+	if err = db.conn.QueryRowContext(ctx, `SELECT COUNT(*) FROM categories`).Scan(&categoryCount); err != nil {
+		return 0, 0, fmt.Errorf("store: contar categories: %w", err)
+	}
+	return toolCount, categoryCount, nil
+}
+
+// Search busca herramientas usando el índice FTS5 sobre name, description y
+// category, devolviendo los resultados ordenados por relevancia (bm25). Si
+// category no está vacío, restringe los resultados a esa categoría exacta.
+func (db *DB) Search(ctx context.Context, query string, category string) ([]Tool, error) {
+	sqlQuery := `
+		SELECT tools.name, tools.version, tools.description, tools.category, tools.homepage
+		FROM tools_fts
+		JOIN tools ON tools.id = tools_fts.rowid
+		WHERE tools_fts MATCH ?
+	`
+	args := []any{ftsQuery(query)}
+
+	if category != "" {
+		sqlQuery += " AND tools.category = ?"
+		args = append(args, category)
+	}
+	sqlQuery += " ORDER BY rank"
+
+	rows, err := db.conn.QueryContext(ctx, sqlQuery, args...)
+	if err != nil {
+		return nil, fmt.Errorf("store: buscar tools: %w", err)
+	}
+	defer rows.Close()
+
+	var tools []Tool
+	for rows.Next() {
+		var t Tool
+		if err := rows.Scan(&t.Name, &t.Version, &t.Description, &t.Category, &t.Homepage); err != nil {
+			return nil, fmt.Errorf("store: leer resultado de búsqueda: %w", err)
+		}
+		tools = append(tools, t)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("store: iterar resultados de búsqueda: %w", err)
+	}
+
+	return tools, nil
+}
+
+// ftsQuery convierte una consulta de usuario en una expresión MATCH segura
+// para FTS5: cada palabra se envuelve entre comillas dobles como frase
+// literal, evitando que caracteres como '-', '"' o '*' se interpreten como
+// operadores de FTS5 y rompan la consulta.
+func ftsQuery(raw string) string {
+	fields := strings.Fields(raw)
+	if len(fields) == 0 {
+		return `""`
+	}
+
+	quoted := make([]string, len(fields))
+	for i, f := range fields {
+		quoted[i] = `"` + strings.ReplaceAll(f, `"`, `""`) + `"`
+	}
+	return strings.Join(quoted, " ")
+}
+
+// Category representa una categoría del catálogo junto con la cantidad de
+// herramientas que contiene.
+type Category struct {
+	Name      string
+	ToolCount int
+}
+
+// ListCategories devuelve todas las categorías ordenadas alfabéticamente.
+func (db *DB) ListCategories(ctx context.Context) ([]Category, error) {
+	rows, err := db.conn.QueryContext(ctx, `SELECT name, tool_count FROM categories ORDER BY name ASC`)
+	if err != nil {
+		return nil, fmt.Errorf("store: listar categories: %w", err)
+	}
+	defer rows.Close()
+
+	var categories []Category
+	for rows.Next() {
+		var c Category
+		if err := rows.Scan(&c.Name, &c.ToolCount); err != nil {
+			return nil, fmt.Errorf("store: leer category: %w", err)
+		}
+		categories = append(categories, c)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("store: iterar categories: %w", err)
+	}
+
+	return categories, nil
+}
+
+// GetTool obtiene los metadatos de una herramienta por nombre exacto. Si no
+// existe, retorna un error que envuelve ErrToolNotFound.
+func (db *DB) GetTool(ctx context.Context, name string) (Tool, error) {
+	var t Tool
+	err := db.conn.QueryRowContext(ctx, `
+		SELECT name, version, description, category, homepage
+		FROM tools WHERE name = ?
+	`, name).Scan(&t.Name, &t.Version, &t.Description, &t.Category, &t.Homepage)
+
+	if errors.Is(err, sql.ErrNoRows) {
+		return Tool{}, fmt.Errorf("store: %q: %w", name, ErrToolNotFound)
+	}
+	if err != nil {
+		return Tool{}, fmt.Errorf("store: obtener tool %q: %w", name, err)
+	}
+
+	return t, nil
+}
+
+// ListToolsByCategory devuelve todas las herramientas de category ordenadas
+// alfabéticamente. A diferencia de Search, no pasa por el índice FTS5: se usa
+// para poblar el panel central de la TUI cuando todavía no hay texto de
+// búsqueda cargado.
+func (db *DB) ListToolsByCategory(ctx context.Context, category string) ([]Tool, error) {
+	rows, err := db.conn.QueryContext(ctx, `
+		SELECT name, version, description, category, homepage
+		FROM tools WHERE category = ? ORDER BY name ASC
+	`, category)
+	if err != nil {
+		return nil, fmt.Errorf("store: listar tools de categoría %q: %w", category, err)
+	}
+	defer rows.Close()
+
+	var tools []Tool
+	for rows.Next() {
+		var t Tool
+		if err := rows.Scan(&t.Name, &t.Version, &t.Description, &t.Category, &t.Homepage); err != nil {
+			return nil, fmt.Errorf("store: leer tool de categoría %q: %w", category, err)
+		}
+		tools = append(tools, t)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("store: iterar tools de categoría %q: %w", category, err)
+	}
+
+	return tools, nil
+}
+
+// AddFavorite marca toolName como favorito. Es idempotente: marcar dos veces
+// la misma herramienta no es un error.
+func (db *DB) AddFavorite(ctx context.Context, toolName string) error {
+	_, err := db.conn.ExecContext(ctx, `
+		INSERT INTO favorites (tool_name, added_at) VALUES (?, ?)
+		ON CONFLICT(tool_name) DO NOTHING
+	`, toolName, time.Now().UTC())
+	if err != nil {
+		return fmt.Errorf("store: agregar favorito %q: %w", toolName, err)
+	}
+	return nil
+}
+
+// RemoveFavorite desmarca toolName como favorito. Es idempotente: quitar una
+// herramienta que no estaba marcada no es un error.
+func (db *DB) RemoveFavorite(ctx context.Context, toolName string) error {
+	if _, err := db.conn.ExecContext(ctx, `DELETE FROM favorites WHERE tool_name = ?`, toolName); err != nil {
+		return fmt.Errorf("store: quitar favorito %q: %w", toolName, err)
+	}
+	return nil
+}
+
+// ListFavorites devuelve los nombres de todas las herramientas marcadas como
+// favoritas.
+func (db *DB) ListFavorites(ctx context.Context) ([]string, error) {
+	rows, err := db.conn.QueryContext(ctx, `SELECT tool_name FROM favorites ORDER BY tool_name ASC`)
+	if err != nil {
+		return nil, fmt.Errorf("store: listar favoritos: %w", err)
+	}
+	defer rows.Close()
+
+	var names []string
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, fmt.Errorf("store: leer favorito: %w", err)
+		}
+		names = append(names, name)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("store: iterar favoritos: %w", err)
+	}
+
+	return names, nil
+}
+
+// ListFavoriteTools devuelve los metadatos completos de las herramientas
+// marcadas como favoritas, ordenadas alfabéticamente.
+func (db *DB) ListFavoriteTools(ctx context.Context) ([]Tool, error) {
+	rows, err := db.conn.QueryContext(ctx, `
+		SELECT tools.name, tools.version, tools.description, tools.category, tools.homepage
+		FROM favorites
+		JOIN tools ON tools.name = favorites.tool_name
+		ORDER BY tools.name ASC
+	`)
+	if err != nil {
+		return nil, fmt.Errorf("store: listar herramientas favoritas: %w", err)
+	}
+	defer rows.Close()
+
+	var tools []Tool
+	for rows.Next() {
+		var t Tool
+		if err := rows.Scan(&t.Name, &t.Version, &t.Description, &t.Category, &t.Homepage); err != nil {
+			return nil, fmt.Errorf("store: leer herramienta favorita: %w", err)
+		}
+		tools = append(tools, t)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("store: iterar herramientas favoritas: %w", err)
+	}
+
+	return tools, nil
+}
+
+// searchHistoryLimit es la cantidad máxima de entradas que se conservan en
+// search_history; al insertar una nueva se descartan las más antiguas.
+const searchHistoryLimit = 20
+
+// AddSearchHistory registra query como una búsqueda reciente (usada por el
+// comando `search` y por el autocompletado del TUI), recortando el
+// historial a las últimas searchHistoryLimit entradas. Las queries vacías o
+// en blanco no se registran.
+func (db *DB) AddSearchHistory(ctx context.Context, query string) error {
+	query = strings.TrimSpace(query)
+	if query == "" {
+		return nil
+	}
+
+	if _, err := db.conn.ExecContext(ctx, `
+		INSERT INTO search_history (query, created_at) VALUES (?, ?)
+	`, query, time.Now().UTC()); err != nil {
+		return fmt.Errorf("store: agregar historial de búsqueda: %w", err)
+	}
+
+	if _, err := db.conn.ExecContext(ctx, `
+		DELETE FROM search_history WHERE id NOT IN (
+			SELECT id FROM search_history ORDER BY id DESC LIMIT ?
+		)
+	`, searchHistoryLimit); err != nil {
+		return fmt.Errorf("store: recortar historial de búsqueda: %w", err)
+	}
+
+	return nil
+}
+
+// ListSearchHistory devuelve hasta limit queries recientes sin duplicados,
+// de la más reciente a la más antigua.
+func (db *DB) ListSearchHistory(ctx context.Context, limit int) ([]string, error) {
+	rows, err := db.conn.QueryContext(ctx, `
+		SELECT query FROM search_history
+		GROUP BY query
+		ORDER BY MAX(id) DESC
+		LIMIT ?
+	`, limit)
+	if err != nil {
+		return nil, fmt.Errorf("store: listar historial de búsqueda: %w", err)
+	}
+	defer rows.Close()
+
+	var queries []string
+	for rows.Next() {
+		var q string
+		if err := rows.Scan(&q); err != nil {
+			return nil, fmt.Errorf("store: leer historial de búsqueda: %w", err)
+		}
+		queries = append(queries, q)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("store: iterar historial de búsqueda: %w", err)
+	}
+
+	return queries, nil
+}
+
+// SourceTypeAIGenerated identifica, en docs_cache.source_type, las entradas
+// generadas por IA vía translate.GenerateDoc (a diferencia de las entradas de
+// traducción, que dejan source_type en '').
+const SourceTypeAIGenerated = "ai_generated"
+
+// aiGeneratedCacheLang es el valor fijo de lang usado para las entradas de
+// docs_cache con source_type = SourceTypeAIGenerated. No es un idioma real:
+// solo evita colisiones en la clave primaria (content_hash, lang) con
+// entradas de traducción, cuyo content_hash se calcula sobre el texto
+// original y no sobre los metadatos de la herramienta.
+const aiGeneratedCacheLang = "ai"
+
+// CachedDoc es una entrada de docs_cache generada por IA: contentHash se
+// calcula sobre los metadatos de la herramienta (nombre+descripción+
+// categoría), no sobre el resultado, para poder detectar cuándo vale la pena
+// regenerar si esos metadatos cambian.
+type CachedDoc struct {
+	ContentHash string
+	ToolName    string
+	Content     string
+}
+
+// SaveAIGeneratedDoc guarda (o reemplaza) la documentación generada por IA
+// para una herramienta, indexada por doc.ContentHash.
+func (db *DB) SaveAIGeneratedDoc(ctx context.Context, doc CachedDoc) error {
+	_, err := db.conn.ExecContext(ctx, `
+		INSERT INTO docs_cache (content_hash, lang, tool_name, original_text, translated_text, source_type, fetched_at)
+		VALUES (?, ?, ?, '', ?, ?, ?)
+		ON CONFLICT(content_hash, lang) DO UPDATE SET
+			tool_name       = excluded.tool_name,
+			translated_text = excluded.translated_text,
+			source_type     = excluded.source_type,
+			fetched_at      = excluded.fetched_at
+	`, doc.ContentHash, aiGeneratedCacheLang, doc.ToolName, doc.Content, SourceTypeAIGenerated, time.Now().UTC())
+	if err != nil {
+		return fmt.Errorf("store: guardar documentación generada por IA: %w", err)
+	}
+	return nil
+}
+
+// GetAIGeneratedDoc busca en docs_cache una documentación generada por IA
+// para contentHash. El filtro por source_type evita devolver una entrada de
+// traducción que por casualidad comparta content_hash. El segundo valor de
+// retorno indica si hubo hit.
+func (db *DB) GetAIGeneratedDoc(ctx context.Context, contentHash string) (string, bool, error) {
+	var content string
+	err := db.conn.QueryRowContext(ctx, `
+		SELECT translated_text FROM docs_cache
+		WHERE content_hash = ? AND lang = ? AND source_type = ?
+	`, contentHash, aiGeneratedCacheLang, SourceTypeAIGenerated).Scan(&content)
+
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", false, nil
+	}
+	if err != nil {
+		return "", false, fmt.Errorf("store: consultar documentación generada por IA: %w", err)
+	}
+
+	return content, true, nil
+}
+
+// CachedTranslation es una entrada de docs_cache: la traducción de un texto
+// original (identificado por su hash SHA-256) a un idioma destino.
+type CachedTranslation struct {
+	ContentHash    string
+	ToolName       string
+	OriginalText   string
+	TranslatedText string
+	Lang           string
+}
+
+// GetCachedTranslation busca en docs_cache una traducción ya calculada para
+// contentHash y lang. El segundo valor de retorno indica si hubo hit.
+func (db *DB) GetCachedTranslation(ctx context.Context, contentHash, lang string) (string, bool, error) {
+	var translated string
+	err := db.conn.QueryRowContext(ctx, `
+		SELECT translated_text FROM docs_cache WHERE content_hash = ? AND lang = ?
+	`, contentHash, lang).Scan(&translated)
+
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", false, nil
+	}
+	if err != nil {
+		return "", false, fmt.Errorf("store: consultar docs_cache: %w", err)
+	}
+
+	return translated, true, nil
+}
+
+// SaveCachedTranslation guarda (o reemplaza) una traducción en docs_cache,
+// indexada por content_hash y lang.
+func (db *DB) SaveCachedTranslation(ctx context.Context, entry CachedTranslation) error {
+	_, err := db.conn.ExecContext(ctx, `
+		INSERT INTO docs_cache (content_hash, lang, tool_name, original_text, translated_text, fetched_at)
+		VALUES (?, ?, ?, ?, ?, ?)
+		ON CONFLICT(content_hash, lang) DO UPDATE SET
+			tool_name       = excluded.tool_name,
+			original_text   = excluded.original_text,
+			translated_text = excluded.translated_text,
+			fetched_at      = excluded.fetched_at
+	`, entry.ContentHash, entry.Lang, entry.ToolName, entry.OriginalText, entry.TranslatedText, time.Now().UTC())
+	if err != nil {
+		return fmt.Errorf("store: guardar en docs_cache: %w", err)
+	}
+
+	return nil
+}

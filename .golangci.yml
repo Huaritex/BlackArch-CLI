@@ -1,0 +1,25 @@
+# Configuración de golangci-lint (v2) para blackarch-cli.
+version: "2"
+
+linters:
+  # El set "standard" incluye errcheck, govet, ineffassign, staticcheck y
+  # unused; suficiente para este proyecto sin volverse ruidoso.
+  default: standard
+  settings:
+    errcheck:
+      # Los errores de negocio se retornan siempre (envueltos con %w). Acá
+      # sólo eximimos el Rollback() diferido tras un Commit, que devuelve
+      # sql.ErrTxDone y no es accionable. El resto de las excepciones
+      # (Close/Fprint*) las cubre el preset std-error-handling de abajo.
+      exclude-functions:
+        - (*database/sql.Tx).Rollback
+  exclusions:
+    # std-error-handling exime patrones idiomáticos de stdlib cuyo error no
+    # es accionable: Close() de cleanup y escritura a stdout/stderr
+    # (fmt.Fprint*). No silencia lógica de negocio.
+    presets:
+      - std-error-handling
+
+formatters:
+  enable:
+    - gofmt

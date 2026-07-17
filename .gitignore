@@ -1,0 +1,33 @@
+# Binarios
+/blackarch-cli
+/bin/
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+
+# Cobertura y perfiles
+*.out
+coverage.*
+
+# Datos locales de runtime (SQLite, cache)
+*.db
+*.db-journal
+*.sqlite
+*.sqlite3
+/data/local/
+
+# Variables de entorno
+.env
+.env.local
+
+# Editores / SO
+.vscode/
+.idea/
+*.swp
+.DS_Store
+
+# Go
+/vendor/
