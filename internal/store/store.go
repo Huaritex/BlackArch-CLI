@@ -299,6 +299,68 @@ func ftsQuery(raw string) string {
 	return strings.Join(quoted, " ")
 }
 
+// SearchAny busca herramientas cuyo name, description o category contenga
+// AL MENOS UNO de terms (semántica OR, a diferencia del AND implícito de
+// Search), ordenadas por relevancia (bm25) y acotadas a limit resultados. Si
+// category no está vacío, restringe los resultados a esa categoría exacta.
+//
+// Pensada para narrowing de candidatos a partir de una consulta en lenguaje
+// natural (ver internal/assist): con AND, la mayoría de las palabras de una
+// frase libre no aparecen todas juntas en ninguna herramienta y la búsqueda
+// no devuelve nada útil; con OR se maximiza el recall del candidateo local
+// para que el filtrado fino quede en manos del llamador.
+func (db *DB) SearchAny(ctx context.Context, terms []string, category string, limit int) ([]Tool, error) {
+	if len(terms) == 0 {
+		return nil, nil
+	}
+
+	sqlQuery := `
+		SELECT tools.name, tools.version, tools.description, tools.category, tools.homepage
+		FROM tools_fts
+		JOIN tools ON tools.id = tools_fts.rowid
+		WHERE tools_fts MATCH ?
+	`
+	args := []any{ftsAnyQuery(terms)}
+
+	if category != "" {
+		sqlQuery += " AND tools.category = ?"
+		args = append(args, category)
+	}
+	sqlQuery += " ORDER BY rank LIMIT ?"
+	args = append(args, limit)
+
+	rows, err := db.conn.QueryContext(ctx, sqlQuery, args...)
+	if err != nil {
+		return nil, fmt.Errorf("store: buscar tools (any): %w", err)
+	}
+	defer rows.Close()
+
+	var tools []Tool
+	for rows.Next() {
+		var t Tool
+		if err := rows.Scan(&t.Name, &t.Version, &t.Description, &t.Category, &t.Homepage); err != nil {
+			return nil, fmt.Errorf("store: leer resultado de búsqueda (any): %w", err)
+		}
+		tools = append(tools, t)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("store: iterar resultados de búsqueda (any): %w", err)
+	}
+
+	return tools, nil
+}
+
+// ftsAnyQuery convierte terms en una expresión MATCH de FTS5 con semántica
+// OR: cada término se envuelve entre comillas dobles como frase literal
+// (mismo escapeo que ftsQuery) y se unen con " OR ".
+func ftsAnyQuery(terms []string) string {
+	quoted := make([]string, len(terms))
+	for i, t := range terms {
+		quoted[i] = `"` + strings.ReplaceAll(t, `"`, `""`) + `"`
+	}
+	return strings.Join(quoted, " OR ")
+}
+
 // Category representa una categoría del catálogo junto con la cantidad de
 // herramientas que contiene.
 type Category struct {
@@ -514,7 +576,7 @@ func (db *DB) ListSearchHistory(ctx context.Context, limit int) ([]string, error
 
 // SourceTypeAIGenerated identifica, en docs_cache.source_type, las entradas
 // generadas por IA vía translate.GenerateDoc (a diferencia de las entradas de
-// traducción, que dejan source_type en '').
+// traducción, que dejan source_type en cadena vacía).
 const SourceTypeAIGenerated = "ai_generated"
 
 // aiGeneratedCacheLang es el valor fijo de lang usado para las entradas de

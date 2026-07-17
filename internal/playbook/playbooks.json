@@ -1,0 +1,141 @@
+[
+  {
+    "slug": "wifi-audit",
+    "name": "Auditoría WiFi",
+    "description": "Flujo típico para auditar la seguridad de una red inalámbrica propia o autorizada: reconocimiento, captura de handshakes y ataques dirigidos.",
+    "steps": [
+      {
+        "tool": "airgeddon",
+        "note": "Punto de partida: script todo-en-uno que orquesta reconocimiento, captura y ataques sobre redes WiFi."
+      },
+      {
+        "tool": "hashcatch",
+        "note": "Captura handshakes de las redes WiFi cercanas de forma automática."
+      },
+      {
+        "tool": "mdk3",
+        "note": "Forzar la desconexión de clientes (deauth) para acelerar la captura de un handshake."
+      },
+      {
+        "tool": "hostapd-wpe",
+        "note": "Impersonar el AP objetivo para capturar credenciales directamente de los clientes."
+      },
+      {
+        "tool": "eaphammer",
+        "note": "Ataques de evil twin dirigidos contra redes WPA2-Enterprise."
+      }
+    ]
+  },
+  {
+    "slug": "web-recon",
+    "name": "Reconocimiento y escaneo web",
+    "description": "Reconocimiento inicial de una aplicación o dominio web: superficie de ataque, tecnologías, contenido oculto y vulnerabilidades comunes.",
+    "steps": [
+      {
+        "tool": "amass",
+        "note": "Enumerar subdominios en profundidad para mapear la superficie de ataque."
+      },
+      {
+        "tool": "whatweb",
+        "note": "Identificar qué tecnologías y frameworks corre el sitio."
+      },
+      {
+        "tool": "dirb",
+        "note": "Descubrir contenido oculto (rutas, archivos) por fuerza bruta."
+      },
+      {
+        "tool": "cmsmap",
+        "note": "Si el sitio corre un CMS conocido, detectar fallas de seguridad específicas."
+      },
+      {
+        "tool": "wapiti",
+        "note": "Escaneo automatizado de vulnerabilidades web comunes (XSS, inyección, etc.)."
+      },
+      {
+        "tool": "commix",
+        "note": "Si se sospecha inyección de comandos OS, explotarla de forma automatizada."
+      }
+    ]
+  },
+  {
+    "slug": "password-cracking",
+    "name": "Cracking de contraseñas",
+    "description": "Generar diccionarios a medida, identificar hashes y forzar contraseñas contra servicios o archivos cifrados.",
+    "steps": [
+      {
+        "tool": "cupp",
+        "note": "Generar un diccionario de contraseñas probables a partir del perfil del objetivo."
+      },
+      {
+        "tool": "cewl",
+        "note": "Generar una wordlist a partir del contenido de un sitio del objetivo."
+      },
+      {
+        "tool": "hashtag",
+        "note": "Identificar el tipo de hash antes de elegir cómo crackearlo."
+      },
+      {
+        "tool": "crowbar",
+        "note": "Fuerza bruta contra servicios de red (RDP, SSH, VNC, etc.) con las wordlists generadas."
+      },
+      {
+        "tool": "bruteforce-salted-openssl",
+        "note": "Si el objetivo es un archivo cifrado con OpenSSL, forzar su contraseña directamente."
+      }
+    ]
+  },
+  {
+    "slug": "network-scan",
+    "name": "Escaneo y reconocimiento de red",
+    "description": "Descubrir hosts y servicios activos en una red antes de profundizar en cada uno.",
+    "steps": [
+      {
+        "tool": "netdiscover",
+        "note": "Descubrimiento activo/pasivo de hosts en la red, útil incluso sin DHCP."
+      },
+      {
+        "tool": "unicornscan",
+        "note": "Escaneo TCP/UDP asíncrono de alta velocidad sobre los hosts encontrados."
+      },
+      {
+        "tool": "amap",
+        "note": "Identificar qué servicio corre realmente en cada puerto abierto."
+      },
+      {
+        "tool": "braa",
+        "note": "Si hay dispositivos con SNMP expuesto, escanearlos en masa."
+      },
+      {
+        "tool": "netmask",
+        "note": "Calcular máscaras y rangos de red para acotar el resto del escaneo."
+      }
+    ]
+  },
+  {
+    "slug": "osint",
+    "name": "OSINT y reconocimiento de objetivos",
+    "description": "Recolectar información pública sobre una persona, dominio u organización antes de cualquier interacción directa.",
+    "steps": [
+      {
+        "tool": "theharvester",
+        "note": "Recolectar emails, subdominios y hosts desde fuentes públicas (buscadores, PGP, etc.)."
+      },
+      {
+        "tool": "amass",
+        "note": "Profundizar la enumeración de subdominios del dominio objetivo."
+      },
+      {
+        "tool": "sherlock",
+        "note": "Buscar un nombre de usuario a través de cientos de redes sociales y sitios."
+      },
+      {
+        "tool": "recon-ng",
+        "note": "Framework modular para organizar y correlacionar todo el reconocimiento en un solo lugar."
+      },
+      {
+        "tool": "spiderfoot",
+        "note": "Automatizar OSINT contra el objetivo cruzando decenas de fuentes de una sola vez."
+      }
+    ]
+  }
+]

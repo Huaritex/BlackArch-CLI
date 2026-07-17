@@ -30,6 +30,12 @@ func (m Model) handleBrowseKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case key.Matches(msg, keys.Install):
 		return m.startInstallConfirm()
 
+	case key.Matches(msg, keys.Ask):
+		return m.startAsk()
+
+	case key.Matches(msg, keys.Playbooks):
+		return m.startPlaybooks()
+
 	case key.Matches(msg, keys.Tab):
 		if m.focus == focusCategories {
 			m.focus = focusToolList
@@ -314,7 +320,7 @@ func (m Model) statusBarView() string {
 	}
 
 	if m.focus == focusCategories {
-		return statusBarStyle.Render("↑/k ↓/j categorías · tab/→ herramientas · f favorito · i instalar · ? ayuda · q salir")
+		return statusBarStyle.Render("↑/k ↓/j categorías · tab/→ herramientas · f favorito · i instalar · a preguntar · p playbooks · ? ayuda · q salir")
 	}
-	return statusBarStyle.Render("↑/k ↓/j mover · / filtrar · enter abrir · tab/← categorías · f favorito · i instalar · ? ayuda · q salir")
+	return statusBarStyle.Render("↑/k ↓/j mover · / filtrar · enter abrir · tab/← categorías · f favorito · i instalar · a preguntar · p playbooks · ? ayuda · q salir")
 }

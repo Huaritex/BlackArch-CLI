@@ -65,6 +65,9 @@ func (m Model) handleConfirmInstallKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m.installViewport.SetContent("")
 		m.installViewport.GotoTop()
 
+		if len(m.installTargets) > 0 {
+			return m, tea.Batch(startBatchInstallCmd(m.installTargets, password), m.spinner.Tick)
+		}
 		return m, tea.Batch(startInstallCmd(m.installTarget, password), m.spinner.Tick)
 	case "esc", "q":
 		m.installPassword.SetValue("")
@@ -82,7 +85,7 @@ func (m Model) viewConfirmInstall() string {
 	lines := []string{
 		titleStyle.Render("Confirmar instalación"),
 		"",
-		fmt.Sprintf("¿Instalar %s vía pacman?", m.installTarget),
+		fmt.Sprintf("¿Instalar %s vía pacman?", m.installLabel()),
 		"",
 	}
 

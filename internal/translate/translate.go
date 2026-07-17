@@ -131,6 +131,28 @@ func (t *Translator) Translate(ctx context.Context, text, targetLang string) (st
 	return translated, nil
 }
 
+// Chat envía un par de mensajes (system + user) a la API de chat completions
+// de OpenRouter y devuelve la respuesta del modelo tal cual, sin cachear ni
+// interpretar el contenido: a diferencia de Translate y GenerateDoc, quien
+// llama a Chat decide qué prompt mandar y cómo parsear la respuesta. Es el
+// transporte genérico que reutiliza internal/assist para pedir
+// recomendaciones de herramientas del catálogo.
+func (t *Translator) Chat(ctx context.Context, systemPrompt, userPrompt string) (string, error) {
+	apiKey := t.APIKey
+	if apiKey == "" {
+		apiKey = os.Getenv("OPENROUTER_API_KEY")
+	}
+	if apiKey == "" {
+		return "", ErrMissingAPIKey
+	}
+
+	messages := []chatMessage{
+		{Role: "system", Content: systemPrompt},
+		{Role: "user", Content: userPrompt},
+	}
+	return t.callChat(ctx, apiKey, t.resolveModel(), messages)
+}
+
 func contentHash(text string) string {
 	sum := sha256.Sum256([]byte(text))
 	return hex.EncodeToString(sum[:])

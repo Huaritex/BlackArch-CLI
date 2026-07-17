@@ -7,6 +7,8 @@ import (
 	"github.com/charmbracelet/bubbles/spinner"
 	"github.com/charmbracelet/bubbles/viewport"
 	tea "github.com/charmbracelet/bubbletea"
+
+	"github.com/huaritex/blackarch-cli/internal/store"
 )
 
 // Update despacha los mensajes del framework (tamaño de ventana, resultados
@@ -94,8 +96,30 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.installErr = msg.err
 		return m, nil
 
+	case askResultMsg:
+		m.loadingAsk = false
+		m.askErr = msg.err
+		m.askResults = msg.results
+		m.askFromAI = msg.fromAI
+		m.askIdx = 0
+		return m, nil
+
+	case playbooksLoadedMsg:
+		m.playbooksErr = msg.err
+		if msg.err == nil {
+			m.playbooks = msg.playbooks
+		}
+		return m, nil
+
+	case playbookResolvedMsg:
+		m.pbLoading = false
+		m.pbErr = msg.err
+		m.pbSteps = msg.steps
+		m.pbIdx = 0
+		return m, nil
+
 	case spinner.TickMsg:
-		if !m.loadingDoc && !m.installRunning {
+		if !m.loadingDoc && !m.installRunning && !m.loadingAsk {
 			return m, nil
 		}
 		var cmd tea.Cmd
@@ -118,6 +142,14 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m.handleConfirmInstallKey(msg)
 		case modeInstall:
 			return m.handleInstallKey(msg)
+		case modeAsk:
+			return m.handleAskInputKey(msg)
+		case modeAskResults:
+			return m.handleAskResultsKey(msg)
+		case modePlaybookList:
+			return m.handlePlaybookListKey(msg)
+		case modePlaybookDetail:
+			return m.handlePlaybookDetailKey(msg)
 		default:
 			return m.handleBrowseKey(msg)
 		}
@@ -167,21 +199,64 @@ func (m Model) startInstallConfirm() (tea.Model, tea.Cmd) {
 	}
 	m.prevMode = m.mode
 	m.installTarget = tool.Name
+	m.installTargets = nil
 	m.mode = modeConfirmInstall
 	m.installPassword.SetValue("")
 	return m, m.installPassword.Focus()
 }
 
+// startBatchInstallConfirm abre el mismo diálogo de confirmación que
+// startInstallConfirm pero para instalar varias herramientas de una (ver
+// 'I' en modePlaybookDetail, internal/tui/playbook.go).
+func (m Model) startBatchInstallConfirm(toolNames []string) (tea.Model, tea.Cmd) {
+	if len(toolNames) == 0 {
+		return m, nil
+	}
+	m.prevMode = m.mode
+	m.installTarget = ""
+	m.installTargets = toolNames
+	m.mode = modeConfirmInstall
+	m.installPassword.SetValue("")
+	return m, m.installPassword.Focus()
+}
+
+// startPlaybooks abre el listado de playbooks (tecla 'p'). Los playbooks ya
+// están cargados desde Init (loadPlaybooksCmd), así que no hace falta un
+// tea.Cmd async acá.
+func (m Model) startPlaybooks() (tea.Model, tea.Cmd) {
+	m.prevMode = m.mode
+	m.mode = modePlaybookList
+	return m, nil
+}
+
+// installLabel describe el objetivo de la instalación en curso (un solo
+// installTarget, o la cantidad de installTargets en una instalación en
+// lote), usado por viewConfirmInstall y viewInstall.
+func (m Model) installLabel() string {
+	if len(m.installTargets) > 0 {
+		return fmt.Sprintf("%d herramientas (%s)", len(m.installTargets), strings.Join(m.installTargets, ", "))
+	}
+	return m.installTarget
+}
+
 // openDetail abre la vista de detalle full-screen para la herramienta
-// resaltada en el panel central, disparando la resolución+traducción+
-// renderizado de su documentación de forma asíncrona (con spinner mientras
-// carga, para no bloquear la UI).
+// resaltada en el panel central. Ver openDetailFor.
 func (m Model) openDetail() (tea.Model, tea.Cmd) {
 	tool, ok := m.selectedTool()
 	if !ok {
 		return m, nil
 	}
+	return m.openDetailFor(tool)
+}
 
+// openDetailFor abre la vista de detalle full-screen para tool directamente,
+// sin pasar por la selección del panel central, disparando la resolución+
+// traducción+renderizado de su documentación de forma asíncrona (con
+// spinner mientras carga, para no bloquear la UI). La usan tanto openDetail
+// (herramienta resaltada en browse) como los resultados del asistente (ver
+// handleAskResultsKey en ask.go), donde la herramienta relevante no
+// necesariamente está en m.tools.
+func (m Model) openDetailFor(tool store.Tool) (tea.Model, tea.Cmd) {
 	m.prevMode = m.mode
 	m.mode = modeDetail
 	m.detailTool = tool
@@ -193,4 +268,15 @@ func (m Model) openDetail() (tea.Model, tea.Cmd) {
 	m.detailBody = viewport.New(dw, dh)
 
 	return m, tea.Batch(loadDocCmd(m.ctx, m.db, tool, targetLang, max(20, dw-2)), m.spinner.Tick)
+}
+
+// startAsk abre el prompt de consulta en lenguaje natural del asistente
+// (tecla 'a'), reseteando cualquier resultado previo.
+func (m Model) startAsk() (tea.Model, tea.Cmd) {
+	m.prevMode = m.mode
+	m.mode = modeAsk
+	m.askInput.SetValue("")
+	m.askErr = nil
+	m.askResults = nil
+	return m, m.askInput.Focus()
 }

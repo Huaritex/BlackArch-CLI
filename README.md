@@ -15,16 +15,27 @@ instalación directa vía `pacman`.
   OpenRouter y se cachean para no retraducir el mismo contenido.
 - **Instalación directa** vía `pacman`, tanto desde la CLI como desde el TUI
   (tecla `i`), con confirmación previa y output en vivo.
+- **Asistente en lenguaje natural** (`ask`, tecla `a`): describí una tarea y
+  te sugiere herramientas del catálogo. El modelo elige y justifica solo
+  entre candidatos reales encontrados por búsqueda local (FTS5) — nunca
+  puede inventar un nombre de herramienta que no exista en el catálogo. Sin
+  `OPENROUTER_API_KEY` (o si la llamada falla), muestra igual los mejores
+  candidatos por búsqueda, sin ranking por IA.
+- **Playbooks** (`playbooks`, tecla `p`): colecciones curadas y ordenadas de
+  herramientas para una tarea concreta (auditoría WiFi, recon web, cracking
+  de contraseñas, escaneo de red, OSINT), con instalación en lote de todos
+  los pasos de una.
 - **Favoritos**: marcá herramientas y listalas después.
-- **Funciona offline**: incluye un snapshot embebido del catálogo, así que
-  arranca sin conexión ni sincronización previa obligatoria.
+- **Funciona offline**: una vez sincronizado el catálogo, todo lo demás
+  (búsqueda, manuales cacheados, playbooks) funciona sin conexión.
 
 ## Requisitos
 
 - Go 1.21 o superior (para compilar).
 - Linux. Para instalar herramientas: `pacman` y `sudo` (Arch/BlackArch).
 - Opcional: una API key de [OpenRouter](https://openrouter.ai/keys) para
-  traducir manuales.
+  traducir manuales y para el ranking por IA de `ask` (sin ella, `ask`
+  sigue funcionando con candidatos por búsqueda, sin ranking).
 
 ## Instalación
 
@@ -83,6 +94,8 @@ blackarch-cli
 | `categories` | Lista las categorías con su cantidad de herramientas. |
 | `show <tool>` | Muestra metadatos y el manual (traducido) de una herramienta. |
 | `install <tool>` | Instala una herramienta vía `pacman`, con confirmación. |
+| `ask <consulta>` | Sugiere herramientas del catálogo para una tarea descrita en lenguaje natural. |
+| `playbooks [slug]` | Lista playbooks, o muestra sus pasos con `--install` para instalarlos en lote. |
 | `favorites` | Lista las herramientas favoritas (`--remove` para quitar una). |
 
 Cada comando tiene su propio `--help` con descripción y ejemplos.
@@ -108,6 +121,16 @@ blackarch-cli show sqlmap --raw | less
 # Instalar una herramienta (pide confirmación y la contraseña de sudo)
 blackarch-cli install cupp
 
+# Preguntar en lenguaje natural qué herramienta usar (no hace falta comillas)
+blackarch-cli ask necesito capturar un handshake wpa2
+
+# Ver los playbooks disponibles y el detalle de uno
+blackarch-cli playbooks
+blackarch-cli playbooks wifi-audit
+
+# Instalar de una todas las herramientas de un playbook
+blackarch-cli playbooks wifi-audit --install
+
 # Listar favoritos y quitar uno
 blackarch-cli favorites
 blackarch-cli favorites --remove cupp
@@ -125,6 +148,8 @@ Dentro del TUI, presioná `?` para ver la ayuda completa. Los principales:
 | `enter` | Abrir el detalle/manual de la herramienta. |
 | `f` | Marcar/desmarcar como favorita. |
 | `i` | Instalar la herramienta (pide confirmación y contraseña de sudo). |
+| `a` | Preguntar al asistente en lenguaje natural qué herramienta usar. |
+| `p` | Ver playbooks (colecciones curadas por tarea); `I` instala el playbook completo. |
 | `?` | Mostrar/ocultar la ayuda. |
 | `esc/q` | Volver a la vista anterior, o salir. |
 
@@ -159,10 +184,12 @@ internal/tui/        Vistas de Bubble Tea (explorador interactivo)
 internal/catalog/    Parser y sincronización del catálogo
 internal/docs/       Resolución de manuales
 internal/translate/  Cliente OpenRouter + cache de traducciones
+internal/assist/     Recomendación de herramientas en lenguaje natural (ask)
+internal/playbook/   Colecciones curadas de herramientas por tarea (playbooks)
 internal/store/      Persistencia en SQLite (modernc.org/sqlite, sin cgo)
 internal/render/     Renderizado de Markdown con Glamour
-internal/install/    Instalación vía pacman (subproceso)
-data/embed/          Snapshot offline embebido del catálogo
+internal/install/    Instalación vía pacman (subproceso, individual o en lote)
+data/embed/          Reservado para el snapshot offline del catálogo (pendiente)
 ```
 
 Ver [`CLAUDE.md`](./CLAUDE.md) para detalles de arquitectura y convenciones

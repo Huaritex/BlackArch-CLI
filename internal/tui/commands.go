@@ -7,8 +7,10 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
+	"github.com/huaritex/blackarch-cli/internal/assist"
 	"github.com/huaritex/blackarch-cli/internal/docs"
 	"github.com/huaritex/blackarch-cli/internal/install"
+	"github.com/huaritex/blackarch-cli/internal/playbook"
 	"github.com/huaritex/blackarch-cli/internal/render"
 	"github.com/huaritex/blackarch-cli/internal/store"
 	"github.com/huaritex/blackarch-cli/internal/translate"
@@ -119,5 +121,47 @@ func waitForInstallEvent(events chan install.Event) tea.Cmd {
 			return installDoneMsg{err: ev.Err}
 		}
 		return installLineMsg(ev.Line)
+	}
+}
+
+// askCmd resuelve una consulta en lenguaje natural de forma asíncrona (ver
+// assist.Recommend), para no bloquear la UI mientras espera a OpenRouter.
+func askCmd(ctx context.Context, db *store.DB, query string) tea.Cmd {
+	return func() tea.Msg {
+		results, fromAI, err := assist.Recommend(ctx, db, query)
+		return askResultMsg{results: results, fromAI: fromAI, err: err}
+	}
+}
+
+// loadPlaybooksCmd carga (parsea) el listado de playbooks embebidos de forma
+// asíncrona, siguiendo la misma convención que el resto de las cargas
+// iniciales (loadCategoriesCmd, loadFavoritesCmd) aunque acá no haya red ni
+// disco de por medio: playbook.All() solo parsea JSON embebido en el
+// binario.
+func loadPlaybooksCmd() tea.Cmd {
+	return func() tea.Msg {
+		all, err := playbook.All()
+		return playbooksLoadedMsg{playbooks: all, err: err}
+	}
+}
+
+// resolvePlaybookCmd cruza los pasos de p contra el catálogo local de forma
+// asíncrona (ver playbook.Playbook.Resolve).
+func resolvePlaybookCmd(ctx context.Context, db *store.DB, p playbook.Playbook) tea.Cmd {
+	return func() tea.Msg {
+		steps, err := p.Resolve(ctx, db)
+		return playbookResolvedMsg{steps: steps, err: err}
+	}
+}
+
+// startBatchInstallCmd lanza en background la instalación conjunta de
+// toolNames vía internal/install.RunMulti, igual que startInstallCmd pero
+// para varias herramientas en una sola invocación de pacman (usado por 'I'
+// en modePlaybookDetail para instalar un playbook completo).
+func startBatchInstallCmd(toolNames []string, password string) tea.Cmd {
+	return func() tea.Msg {
+		events := make(chan install.Event, 64)
+		go install.RunMulti(context.Background(), toolNames, password, events)
+		return installStartedMsg{events: events}
 	}
 }

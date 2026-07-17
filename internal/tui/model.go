@@ -8,7 +8,9 @@ import (
 	"github.com/charmbracelet/bubbles/viewport"
 	tea "github.com/charmbracelet/bubbletea"
 
+	"github.com/huaritex/blackarch-cli/internal/assist"
 	"github.com/huaritex/blackarch-cli/internal/install"
+	"github.com/huaritex/blackarch-cli/internal/playbook"
 	"github.com/huaritex/blackarch-cli/internal/store"
 	"github.com/huaritex/blackarch-cli/internal/translate"
 )
@@ -35,6 +37,10 @@ const (
 	modeHelp
 	modeConfirmInstall
 	modeInstall
+	modeAsk
+	modeAskResults
+	modePlaybookList
+	modePlaybookDetail
 )
 
 // focusZone identifica qué panel tiene el foco del teclado en modeBrowse/
@@ -82,6 +88,7 @@ type Model struct {
 	docErr        error
 
 	installTarget   string
+	installTargets  []string
 	installPassword textinput.Model
 
 	installRunning  bool
@@ -92,6 +99,24 @@ type Model struct {
 	installEvents   chan install.Event
 
 	searchHistory []string
+
+	askInput   textinput.Model
+	askQuery   string
+	loadingAsk bool
+	askResults []assist.Recommendation
+	askFromAI  bool
+	askIdx     int
+	askErr     error
+
+	playbooks    []playbook.Playbook
+	playbookIdx  int
+	playbooksErr error
+
+	pbCurrent playbook.Playbook
+	pbSteps   []playbook.ResolvedStep
+	pbIdx     int
+	pbLoading bool
+	pbErr     error
 
 	statusMsg string
 	err       error
@@ -114,25 +139,32 @@ func New(db *store.DB) Model {
 	pi.EchoCharacter = '•'
 	pi.CharLimit = 200
 
+	ai := textinput.New()
+	ai.Prompt = "❯ "
+	ai.Placeholder = "ej: capturar un handshake wpa2"
+	ai.CharLimit = 300
+
 	return Model{
 		ctx:             context.Background(),
 		db:              db,
 		favorites:       map[string]bool{},
 		searchInput:     ti,
 		installPassword: pi,
+		askInput:        ai,
 		spinner:         spinner.New(spinner.WithSpinner(spinner.Dot)),
 		detailBody:      viewport.New(0, 0),
 		installViewport: viewport.New(0, 0),
 	}
 }
 
-// Init dispara la carga inicial de categorías, favoritos e historial de
-// búsqueda.
+// Init dispara la carga inicial de categorías, favoritos, historial de
+// búsqueda y playbooks.
 func (m Model) Init() tea.Cmd {
 	return tea.Batch(
 		loadCategoriesCmd(m.ctx, m.db),
 		loadFavoritesCmd(m.ctx, m.db),
 		loadSearchHistoryCmd(m.ctx, m.db),
+		loadPlaybooksCmd(),
 	)
 }
 
@@ -151,6 +183,14 @@ func (m Model) View() string {
 		return m.viewInstall()
 	case modeDetail:
 		return m.viewDetail()
+	case modeAsk:
+		return m.viewAsk()
+	case modeAskResults:
+		return m.viewAskResults()
+	case modePlaybookList:
+		return m.viewPlaybookList()
+	case modePlaybookDetail:
+		return m.viewPlaybookDetail()
 	default:
 		return m.viewBrowse()
 	}
@@ -164,6 +204,7 @@ func (m Model) resized() Model {
 	iw, ih := m.detailSize()
 	m.installViewport.Width = iw
 	m.installViewport.Height = ih
+	m.askInput.Width = max(20, min(60, m.width-16))
 	return m
 }
 
@@ -182,13 +223,44 @@ func (m Model) selectedTool() (store.Tool, bool) {
 }
 
 // currentTool devuelve la herramienta relevante para acciones globales
-// (favorito, instalar): la del detalle si estamos en esa vista, o si no la
-// resaltada en el panel central.
+// (favorito, instalar): la del detalle si estamos en esa vista, la
+// resaltada en los resultados del asistente o en los pasos de un playbook si
+// estamos ahí, o si no la resaltada en el panel central.
 func (m Model) currentTool() (store.Tool, bool) {
-	if m.mode == modeDetail {
+	switch m.mode {
+	case modeDetail:
 		return m.detailTool, true
+	case modeAskResults:
+		return m.selectedAskResult()
+	case modePlaybookDetail:
+		return m.selectedPlaybookStepTool()
+	default:
+		return m.selectedTool()
 	}
-	return m.selectedTool()
+}
+
+// selectedAskResult devuelve la herramienta resaltada en los resultados del
+// asistente (modeAskResults), o false si el índice actual no es válido (por
+// ejemplo, mientras todavía no llegaron resultados).
+func (m Model) selectedAskResult() (store.Tool, bool) {
+	if m.askIdx < 0 || m.askIdx >= len(m.askResults) {
+		return store.Tool{}, false
+	}
+	return m.askResults[m.askIdx].Tool, true
+}
+
+// selectedPlaybookStepTool devuelve la herramienta resuelta del paso
+// resaltado en modePlaybookDetail, o false si el índice no es válido o el
+// paso no tiene una herramienta real en el catálogo local (InCatalog).
+func (m Model) selectedPlaybookStepTool() (store.Tool, bool) {
+	if m.pbIdx < 0 || m.pbIdx >= len(m.pbSteps) {
+		return store.Tool{}, false
+	}
+	step := m.pbSteps[m.pbIdx]
+	if !step.InCatalog {
+		return store.Tool{}, false
+	}
+	return step.Tool, true
 }
 
 func (m Model) categoriesWidth() int {

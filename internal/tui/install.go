@@ -25,15 +25,16 @@ func (m Model) handleInstallKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 }
 
 func (m Model) viewInstall() string {
-	header := titleStyle.Render("Instalación: " + m.installTarget)
+	label := m.installLabel()
+	header := titleStyle.Render("Instalación: " + label)
 
-	status := m.spinner.View() + " Instalando " + m.installTarget + "..."
+	status := m.spinner.View() + " Instalando " + label + "..."
 	footer := statusBarStyle.Render("↑/↓ pgup/pgdn scroll")
 	if m.installDone {
 		if m.installErr != nil {
 			status = errorStyle.Render("Error: " + m.installErr.Error())
 		} else {
-			status = titleStyle.Render(m.installTarget + " instalado correctamente.")
+			status = titleStyle.Render(label + " instalado correctamente.")
 		}
 		footer = statusBarStyle.Render("↑/↓ pgup/pgdn scroll · esc/q volver")
 	}

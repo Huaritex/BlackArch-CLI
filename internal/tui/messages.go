@@ -1,7 +1,9 @@
 package tui
 
 import (
+	"github.com/huaritex/blackarch-cli/internal/assist"
 	"github.com/huaritex/blackarch-cli/internal/install"
+	"github.com/huaritex/blackarch-cli/internal/playbook"
 	"github.com/huaritex/blackarch-cli/internal/store"
 )
 
@@ -61,4 +63,27 @@ type installLineMsg string
 // sin error.
 type installDoneMsg struct {
 	err error
+}
+
+// askResultMsg llega cuando termina de resolverse una consulta en lenguaje
+// natural (ver assist.Recommend), con las recomendaciones y si vinieron
+// rankeadas por IA o degradadas a candidatos por búsqueda FTS5.
+type askResultMsg struct {
+	results []assist.Recommendation
+	fromAI  bool
+	err     error
+}
+
+// playbooksLoadedMsg llega cuando termina de cargarse (parsearse) el listado
+// de playbooks embebidos.
+type playbooksLoadedMsg struct {
+	playbooks []playbook.Playbook
+	err       error
+}
+
+// playbookResolvedMsg llega cuando terminan de resolverse los pasos de un
+// playbook contra el catálogo local (ver playbook.Playbook.Resolve).
+type playbookResolvedMsg struct {
+	steps []playbook.ResolvedStep
+	err   error
 }

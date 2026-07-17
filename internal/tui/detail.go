@@ -12,13 +12,14 @@ import (
 )
 
 // handleDetailKey maneja el teclado en la vista de detalle full-screen: 'f'
-// e 'i' funcionan igual que en browse, esc/q vuelven al browse, y cualquier
-// otra tecla (mientras no esté cargando) se delega al viewport para hacer
-// scroll.
+// e 'i' funcionan igual que en browse, esc/q vuelven a la vista desde la que
+// se abrió el detalle (browse o los resultados del asistente, ver
+// openDetailFor), y cualquier otra tecla (mientras no esté cargando) se
+// delega al viewport para hacer scroll.
 func (m Model) handleDetailKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	switch {
 	case key.Matches(msg, keys.Back):
-		m.mode = modeBrowse
+		m.mode = m.prevMode
 		return m, nil
 	case key.Matches(msg, keys.Help):
 		m.prevMode = m.mode

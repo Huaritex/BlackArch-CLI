@@ -11,6 +11,12 @@ Permite:
 - Buscar y filtrar herramientas por categoría.
 - Ver los manuales (`man`) de cada herramienta traducidos vía IA.
 - Instalar herramientas directamente vía `pacman`.
+- Preguntar en lenguaje natural qué herramienta conviene usar (`ask`): el
+  catálogo local acota candidatos reales por FTS5 y recién sobre esos
+  candidatos un modelo elige y justifica, sin poder inventar nombres.
+- Explorar `playbooks`: colecciones curadas y ordenadas de herramientas para
+  una tarea concreta (ej. auditoría WiFi, recon web), con instalación en
+  lote de todos sus pasos.
 
 El objetivo es ofrecer una experiencia de exploración rápida y agradable en
 terminal, sin depender de buscar en la web o de tener el paquete instalado
@@ -29,18 +35,30 @@ internal/docs/         Resolución de manuales: localizar y obtener el
                       contenido `man` de una herramienta dada.
 internal/translate/   Cliente de OpenRouter y cache de traducciones de
                       manuales (evita retraducir contenido ya traducido).
+internal/assist/       Recomendación de herramientas en lenguaje natural
+                      (comando/modo `ask`): acota candidatos reales por
+                      FTS5 y le pide a un modelo (vía internal/translate)
+                      que elija y justifique solo entre esos candidatos.
+internal/playbook/     Colecciones curadas de herramientas por tarea
+                      (comando/modo `playbooks`), embebidas offline vía
+                      go:embed dentro del propio paquete.
 internal/store/       Persistencia en SQLite (modernc.org/sqlite, sin cgo):
                       catálogo local, cache de traducciones, estado de la app.
 internal/render/       Renderizado de Markdown a terminal con Glamour
                       (manuales, ayudas, resultados de búsqueda).
-data/embed/           Snapshot offline embebido del catálogo (vía go:embed)
-                      para que la CLI funcione sin conexión ni sync previo.
+internal/install/      Instalación de herramientas vía pacman (subproceso),
+                      individual o en lote (usada por `playbooks --install`).
+data/embed/           Reservado para un snapshot offline embebido del
+                      catálogo (vía go:embed); todavía no implementado, así
+                      que hoy `update` requiere red la primera vez.
 ```
 
 Regla general: `cmd/` es la capa de interfaz de línea de comandos y
 `internal/tui/` la capa de interfaz interactiva; ambas consumen los paquetes
-de dominio (`catalog`, `docs`, `translate`, `store`, `render`) pero esos
-paquetes de dominio nunca importan `cmd/` ni `internal/tui/`.
+de dominio (`catalog`, `docs`, `translate`, `assist`, `playbook`, `store`,
+`render`, `install`) pero esos paquetes de dominio nunca importan `cmd/` ni
+`internal/tui/`. `assist` y `playbook` a su vez pueden importar otros
+paquetes de dominio (`store`, `translate`), igual que ya hacía `docs`.
 
 ## Flujo de datos general
 
@@ -70,6 +88,12 @@ En resumen: la fuente de verdad se sincroniza hacia SQLite; la TUI y los
 comandos CLI leen siempre desde `store`, nunca directamente desde la fuente
 externa ni desde la API de traducción.
 
+`assist` (comando/modo `ask`) y `playbook` (comando/modo `playbooks`) son
+paralelos a este flujo, no una etapa más de él: `assist` consulta `store`
+para acotar candidatos y `translate` para el ranking por IA; `playbook` lee
+su propio JSON embebido y lo cruza contra `store` para resolver cada paso.
+Ninguno de los dos toca la fuente externa del catálogo ni `internal/docs`.
+
 ## Convenciones de código
 
 - **Nombres**: paquetes en minúsculas sin guiones ni guiones bajos
@@ -95,8 +119,15 @@ externa ni desde la API de traducción.
 
 ## Estado actual
 
-Este es un esqueleto inicial: la estructura de carpetas y las dependencias
-base están en su lugar, pero los paquetes internos aún no tienen lógica de
-negocio implementada (solo `doc.go` de placeholder). El comando raíz
-imprime un mensaje de bienvenida para validar que Cobra + Lipgloss
-funcionan.
+La CLI está funcional de punta a punta, no es un esqueleto: sincroniza el
+catálogo real de BlackArch a SQLite (`update`), lo busca por texto completo
+(`search`, filtro `/` en la TUI), resuelve y traduce manuales con cache
+(`show`, detalle de la TUI), instala vía pacman individual o en lote
+(`install`, `playbooks --install`), sugiere herramientas en lenguaje natural
+con guarda anti-alucinación (`ask`), y navega colecciones curadas por tarea
+(`playbooks`). Favoritos e historial de búsqueda persisten en la misma base.
+
+Pendiente conocido: el snapshot offline embebido del catálogo (`data/embed/`)
+todavía no está implementado, así que `update` requiere red la primera vez;
+sin sincronizar, el resto de los comandos avisan y no fallan silenciosamente
+(ver `errCatalogNotSynced` en `cmd/db.go`).

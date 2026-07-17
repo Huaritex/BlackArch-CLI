@@ -110,6 +110,70 @@ func TestToolsFTSSearch(t *testing.T) {
 	}
 }
 
+// TestSearchAnyUsesORSemantics verifica que SearchAny devuelva una
+// herramienta que solo matchea uno de los términos (a diferencia de Search,
+// que exige que todos los términos aparezcan), y que respete el límite.
+func TestSearchAnyUsesORSemantics(t *testing.T) {
+	ctx := context.Background()
+	db := openTestDB(t)
+
+	tools := []Tool{
+		{Name: "aircrack-ng", Version: "1.7-1", Description: "A key cracker for 802.11b wireless networks", Category: "wireless", Homepage: "https://aircrack-ng.org"},
+		{Name: "nmap", Version: "7.94-1", Description: "Network exploration tool and security scanner", Category: "scanner", Homepage: "https://nmap.org"},
+		{Name: "sqlmap", Version: "1.7.2-1", Description: "Automatic SQL injection and database takeover tool", Category: "exploitation", Homepage: "https://sqlmap.org"},
+	}
+	if err := db.UpsertTools(ctx, tools); err != nil {
+		t.Fatalf("UpsertTools() error inesperado: %v", err)
+	}
+
+	got, err := db.SearchAny(ctx, []string{"wireless", "injection"}, "", 10)
+	if err != nil {
+		t.Fatalf("SearchAny() error inesperado: %v", err)
+	}
+
+	var names []string
+	for _, tool := range got {
+		names = append(names, tool.Name)
+	}
+	if len(names) != 2 {
+		t.Fatalf("SearchAny() devolvió %v, se esperaban 2 resultados (aircrack-ng y sqlmap)", names)
+	}
+	for _, want := range []string{"aircrack-ng", "sqlmap"} {
+		found := false
+		for _, name := range names {
+			if name == want {
+				found = true
+			}
+		}
+		if !found {
+			t.Errorf("SearchAny() = %v, se esperaba que incluyera %q", names, want)
+		}
+	}
+
+	limited, err := db.SearchAny(ctx, []string{"wireless", "injection"}, "", 1)
+	if err != nil {
+		t.Fatalf("SearchAny() (limit) error inesperado: %v", err)
+	}
+	if len(limited) != 1 {
+		t.Fatalf("SearchAny() con limit=1 devolvió %d resultados, se esperaba 1", len(limited))
+	}
+}
+
+// TestSearchAnyEmptyTermsReturnsNil evita ejecutar un MATCH vacío contra
+// FTS5, que sería una expresión inválida.
+func TestSearchAnyEmptyTermsReturnsNil(t *testing.T) {
+	ctx := context.Background()
+	db := openTestDB(t)
+
+	got, err := db.SearchAny(ctx, nil, "", 10)
+	if err != nil {
+		t.Fatalf("SearchAny() con terms vacío no debería fallar: %v", err)
+	}
+	if got != nil {
+		t.Fatalf("SearchAny() con terms vacío = %v, se esperaba nil", got)
+	}
+}
+
 func TestAIGeneratedDocRoundTrip(t *testing.T) {
 	ctx := context.Background()
 	db := openTestDB(t)
