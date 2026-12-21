@@ -21,7 +21,18 @@ type Scope struct {
 	Version int      `json:"version"`
 	Targets []string `json:"targets"`
 	Exclude []string `json:"exclude,omitempty"`
+	// AllowLargeScope registra que el operador aceptó explícitamente un
+	// alcance mayor a /16 (IPv4) o /112 (IPv6). Solo lo fija la CLI
+	// (--allow-large-scope); un scope.json de entrada no puede traerlo.
+	AllowLargeScope bool `json:"allow_large_scope,omitempty"`
 }
+
+// Límites por defecto: un /16 son 65 536 direcciones IPv4; un /112 también
+// en IPv6. Lo más amplio exige override explícito.
+const (
+	minTargetBitsV4 = 16
+	minTargetBitsV6 = 112
+)
 
 type Engagement struct {
 	Dir           string `json:"directory"`
@@ -46,7 +57,28 @@ func prefix(value string) (netip.Prefix, error) {
 	return p, nil
 }
 
+// Validate comprueba sintaxis y tamaño del alcance.
 func (s Scope) Validate() error {
+	if err := s.validateSyntax(); err != nil {
+		return err
+	}
+	if s.AllowLargeScope {
+		return nil
+	}
+	for _, value := range s.Targets {
+		p, _ := prefix(value)
+		min := minTargetBitsV6
+		if p.Addr().Is4() {
+			min = minTargetBitsV4
+		}
+		if p.Bits() < min {
+			return fmt.Errorf("scope: %q supera el tamaño máximo (/%d IPv4, /%d IPv6); use --allow-large-scope para aceptarlo de forma explícita", value, minTargetBitsV4, minTargetBitsV6)
+		}
+	}
+	return nil
+}
+
+func (s Scope) validateSyntax() error {
 	if s.Version != 1 {
 		return errors.New("scope: version debe ser 1")
 	}
@@ -92,8 +124,13 @@ func (s Scope) Allows(target string) error {
 	return nil
 }
 
-// ParseScope rejects unknown fields, trailing JSON, oversized input and invalid scope.
-func ParseScope(r io.Reader) (Scope, error) {
+// ParseScope lee un scope de entrada del operador: rechaza campos
+// desconocidos, JSON adicional, tamaño excesivo y sintaxis inválida. No
+// aplica el límite de tamaño de red (lo hace Create, tras fijar el override)
+// ni admite allow_large_scope en el archivo.
+func ParseScope(r io.Reader) (Scope, error) { return parseScope(r, false) }
+
+func parseScope(r io.Reader, stored bool) (Scope, error) {
 	data, err := io.ReadAll(io.LimitReader(r, maxDocumentSize+1))
 	if err != nil {
 		return Scope{}, err
@@ -119,6 +156,10 @@ func ParseScope(r io.Reader) (Scope, error) {
 		}
 		switch key {
 		case "version", "targets", "exclude":
+		case "allow_large_scope":
+			if !stored {
+				return Scope{}, errors.New("allow_large_scope no se acepta en el archivo de entrada; use --allow-large-scope")
+			}
 		default:
 			return Scope{}, fmt.Errorf("campo scope desconocido: %q", key)
 		}
@@ -137,7 +178,10 @@ func ParseScope(r io.Reader) (Scope, error) {
 	if err := dec.Decode(new(any)); err != io.EOF {
 		return Scope{}, errors.New("scope contiene datos adicionales")
 	}
-	return scope, scope.Validate()
+	if stored {
+		return scope, scope.Validate()
+	}
+	return scope, scope.validateSyntax()
 }
 
 func privateRegular(path string) error {
@@ -170,6 +214,9 @@ func Create(dir string, scope Scope, authorization string) (*Engagement, error) 
 	authorization = strings.TrimSpace(authorization)
 	if authorization == "" || len(authorization) >= maxDocumentSize {
 		return nil, errors.New("se requiere una nota de autorización no vacía (máximo 1 MiB)")
+	}
+	if scope.AllowLargeScope {
+		authorization += "\n\nAVISO: alcance mayor a /16 IPv4 o /112 IPv6 aceptado explícitamente (--allow-large-scope)."
 	}
 	absolute, err := filepath.Abs(dir)
 	if err != nil {
@@ -230,7 +277,7 @@ func Load(dir string) (*Engagement, error) {
 	if err != nil {
 		return nil, err
 	}
-	scope, parseErr := ParseScope(file)
+	scope, parseErr := parseScope(file, true)
 	closeErr := file.Close()
 	if parseErr != nil {
 		return nil, parseErr

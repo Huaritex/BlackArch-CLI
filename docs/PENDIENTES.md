@@ -18,3 +18,9 @@ Registro de lo que cada fase dejó fuera. Se revisa al final del plan.
 - [ ] La lista blanca puede romper proveedores que lean credenciales de otras variables (p. ej. `CLAUDE_CODE_USE_BEDROCK` + `AWS_*`, `GOOGLE_*` para Vertex). Probar con cuentas reales y añadir prefijos si hace falta.
 - [ ] Documentar en README qué variables llegan al proveedor.
 - [ ] `claude`/`codex` heredan `HOME`: pueden leer su propia config y credenciales (intencional, pero sin aislar).
+
+## F1.4 — límites de alcance
+- [ ] Ventana de validez (`not_before` / `not_after`) del scope: no implementada (no estaba en las decisiones aprobadas; el plan la lista).
+- [ ] Engagements existentes con alcance > /16 o > /112 (p. ej. IPv6 /64) dejan de cargar; no hay comando de migración. Evaluar `engagement migrate` o un mensaje más guiado en `Load`.
+- [ ] El override se registra en `scope.json` y `AUTHORIZATION.md`, pero aún no en `audit.jsonl` (entra con F1.6).
+- [ ] `evidencebundle` valida el scope del manifiesto con `Validate()`: un bundle viejo con alcance grande no verifica; decidir si el verificador debe aceptarlo.

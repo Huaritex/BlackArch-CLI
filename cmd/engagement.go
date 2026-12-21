@@ -28,6 +28,7 @@ func init() {
 		if closeErr != nil {
 			return closeErr
 		}
+		scope.AllowLargeScope, _ = cmd.Flags().GetBool("allow-large-scope")
 		e, err := engagement.Create(args[0], scope, authorization)
 		if err != nil {
 			return err
@@ -35,10 +36,14 @@ func init() {
 		if jsonOutput {
 			return writeJSON(cmd, e)
 		}
+		if e.Scope.AllowLargeScope {
+			fmt.Fprintln(cmd.ErrOrStderr(), "AVISO: alcance amplio aceptado explícitamente; quedó registrado en scope.json y AUTHORIZATION.md.")
+		}
 		fmt.Fprintf(cmd.OutOrStdout(), "Engagement creado: %s\nAlcance: %v\n", e.Dir, e.Scope.Targets)
 		return nil
 	}}
 	create.Flags().String("scope", "", "archivo JSON con version, targets y exclude opcional (IP/CIDR)")
+	create.Flags().Bool("allow-large-scope", false, "acepta explícitamente un alcance mayor a /16 IPv4 o /112 IPv6 (queda registrado)")
 	create.Flags().String("authorization", "", "nota de autorización para este engagement")
 	show := &cobra.Command{Use: "show <directory>", Short: "Muestra alcance y autorización", Args: cobra.ExactArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
 		e, err := engagement.Load(args[0])

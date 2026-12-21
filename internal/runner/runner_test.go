@@ -39,7 +39,7 @@ func (f *fakeExecutor) Run(_ context.Context, name string, args []string, dir st
 func fixture(t *testing.T) string {
 	t.Helper()
 	dir := filepath.Join(t.TempDir(), "engagement")
-	if _, err := engagement.Create(dir, engagement.Scope{Version: 1, Targets: []string{"192.0.2.0/24", "2001:db8::/64"}, Exclude: []string{"192.0.2.9"}}, "lab authorized"); err != nil {
+	if _, err := engagement.Create(dir, engagement.Scope{Version: 1, Targets: []string{"192.0.2.0/24", "2001:db8::/112"}, Exclude: []string{"192.0.2.9"}}, "lab authorized"); err != nil {
 		t.Fatal(err)
 	}
 	return dir

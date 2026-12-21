@@ -73,7 +73,7 @@ Ejemplo de `scope.json` (redes reservadas para documentación):
 ```json
 {
   "version": 1,
-  "targets": ["192.0.2.0/24", "2001:db8::/64"],
+  "targets": ["192.0.2.0/24", "2001:db8::/112"],
   "exclude": ["192.0.2.9"]
 }
 ```
@@ -88,6 +88,12 @@ blackarch-cli run nmap-recon --engagement ./lab --target 192.0.2.10
 El directorio padre debe existir; un engagement existente no se sobrescribe.
 Se crean `scope.json`, `AUTHORIZATION.md` y `artifacts/`, con directorios 0700
 y archivos 0600. La nota registra la autorización declarada por el operador.
+
+Tamaño máximo del alcance: `/16` en IPv4 y `/112` en IPv6 (65 536 direcciones).
+Algo más amplio se rechaza salvo que se pase `--allow-large-scope`, que queda
+registrado en `scope.json` (`allow_large_scope`) y en `AUTHORIZATION.md`. El
+archivo de entrada no puede traer ese campo. Un engagement antiguo con un
+alcance mayor deja de cargar hasta que se recree con el override.
 
 La ejecución acepta solamente IP/CIDR literal y canónico: rechaza DNS, URLs,
 flags, rangos libres y cualquier solapamiento con exclusiones. Un CIDR debe
