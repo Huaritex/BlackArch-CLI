@@ -1,0 +1,1238 @@
+{
+  "update": {
+    "tool_count": 2880,
+    "category_count": 49,
+    "uncategorized": 3,
+    "skipped": 0
+  },
+  "starter": {
+    "source": "starter",
+    "tool_count": 6
+  },
+  "cards": [
+    {
+      "tool": {
+        "name": "afflib",
+        "version": "3.7.22",
+        "description": "An extensible open format for the storage of disk images and related forensic information.",
+        "category": "blackarch-forensic",
+        "homepage": "https://github.com/sshock/AFFLIBv3"
+      },
+      "status": "documented",
+      "card": {
+        "reviewed_catalog_version": "3.7.22",
+        "summary": "Trabaja con el formato AFF para imágenes forenses.",
+        "inputs": [],
+        "outputs": [],
+        "privileges": "unknown",
+        "source": "https://github.com/sshock/AFFLIBv3",
+        "evidence": "descripción del catálogo BlackArch"
+      }
+    },
+    {
+      "tool": {
+        "name": "autopsy",
+        "version": "4.23.1",
+        "description": "The forensic browser. A GUI for the Sleuth Kit.",
+        "category": "blackarch-forensic",
+        "homepage": "https://github.com/sleuthkit/autopsy"
+      },
+      "status": "stale",
+      "card": {
+        "reviewed_catalog_version": "4.22.1",
+        "summary": "Ofrece una interfaz gráfica para análisis forense.",
+        "inputs": [],
+        "outputs": [],
+        "privileges": "unknown",
+        "source": "https://github.com/sleuthkit/autopsy",
+        "evidence": "descripción del catálogo BlackArch"
+      }
+    },
+    {
+      "tool": {
+        "name": "dfir-ntfs",
+        "version": "1.1.20",
+        "description": "An NTFS parser for digital forensics & incident response.",
+        "category": "blackarch-forensic",
+        "homepage": "https://github.com/msuhanov/dfir_ntfs"
+      },
+      "status": "documented",
+      "card": {
+        "reviewed_catalog_version": "1.1.20",
+        "summary": "Analiza estructuras NTFS para respuesta a incidentes.",
+        "inputs": [
+          "ntfs"
+        ],
+        "outputs": [],
+        "privileges": "unknown",
+        "source": "https://github.com/msuhanov/dfir_ntfs",
+        "evidence": "descripción del catálogo BlackArch"
+      }
+    },
+    {
+      "tool": {
+        "name": "evtkit",
+        "version": "8.af06db3",
+        "description": "Fix acquired .evt - Windows Event Log files (Forensics).",
+        "category": "blackarch-forensic",
+        "homepage": "https://github.com/yarox24/evtkit"
+      },
+      "status": "documented",
+      "card": {
+        "reviewed_catalog_version": "8.af06db3",
+        "summary": "Repara archivos EVT adquiridos para su análisis forense.",
+        "inputs": [
+          "evt"
+        ],
+        "outputs": [],
+        "privileges": "unknown",
+        "source": "https://github.com/yarox24/evtkit",
+        "evidence": "documentación del proyecto"
+      }
+    },
+    {
+      "tool": {
+        "name": "ipba2",
+        "version": "95.c03bd85",
+        "description": "IOS Backup Analyzer.",
+        "category": "blackarch-forensic",
+        "homepage": "http://www.ipbackupanalyzer.com/"
+      },
+      "status": "documented",
+      "card": {
+        "reviewed_catalog_version": "95.c03bd85",
+        "summary": "Explora copias de seguridad de iPhone y iPad.",
+        "inputs": [
+          "ios-backup"
+        ],
+        "outputs": [],
+        "privileges": "unknown",
+        "source": "https://github.com/piccimario/iphone-backup-analyzer-2#readme",
+        "evidence": "documentación del proyecto"
+      }
+    },
+    {
+      "tool": {
+        "name": "mat",
+        "version": "0.6.1",
+        "description": "Metadata Anonymisation Toolkit composed of a GUI application, a CLI application and a library.",
+        "category": "blackarch-defensive",
+        "homepage": "https://mat.boum.org/"
+      },
+      "status": "documented",
+      "card": {
+        "reviewed_catalog_version": "0.6.1",
+        "summary": "Anonimiza metadatos mediante una CLI, una GUI o una biblioteca.",
+        "inputs": [],
+        "outputs": [],
+        "privileges": "unknown",
+        "source": "https://mat.boum.org/",
+        "evidence": "descripción del catálogo BlackArch"
+      }
+    },
+    {
+      "tool": {
+        "name": "packetq",
+        "version": "311.9ebf537",
+        "description": "A tool that provides a basic SQL-frontend to PCAP-files.",
+        "category": "blackarch-networking",
+        "homepage": "https://github.com/DNS-OARC/PacketQ"
+      },
+      "status": "documented",
+      "card": {
+        "reviewed_catalog_version": "311.9ebf537",
+        "summary": "Consulta capturas PCAP con SQL.",
+        "inputs": [
+          "pcap"
+        ],
+        "outputs": [
+          "json",
+          "csv",
+          "xml"
+        ],
+        "privileges": "unknown",
+        "source": "https://github.com/DNS-OARC/PacketQ#readme",
+        "evidence": "documentación del proyecto"
+      }
+    },
+    {
+      "tool": {
+        "name": "pcapfix",
+        "version": "1.1.7",
+        "description": "Tries to repair your broken pcap and pcapng files.",
+        "category": "blackarch-networking",
+        "homepage": "http://f00l.de/pcapfix/"
+      },
+      "status": "documented",
+      "card": {
+        "reviewed_catalog_version": "1.1.7",
+        "summary": "Repara archivos de captura dañados.",
+        "inputs": [
+          "pcap",
+          "pcapng"
+        ],
+        "outputs": [
+          "pcap",
+          "pcapng"
+        ],
+        "privileges": "unknown",
+        "source": "http://f00l.de/pcapfix/",
+        "evidence": "descripción del catálogo BlackArch"
+      }
+    },
+    {
+      "tool": {
+        "name": "pcapxray",
+        "version": "v5.2.r1.ga454d12",
+        "description": "A Network Forensics Tool - To visualize a Packet Capture offline as a Network Diagram including device identification, highlight important communication and file extraction.",
+        "category": "blackarch-forensic",
+        "homepage": "https://github.com/Srinivas11789/PcapXray"
+      },
+      "status": "documented",
+      "card": {
+        "reviewed_catalog_version": "v5.2.r1.ga454d12",
+        "summary": "Visualiza una captura sin conexión como diagrama de red.",
+        "inputs": [],
+        "outputs": [],
+        "privileges": "unknown",
+        "source": "https://github.com/Srinivas11789/PcapXray",
+        "evidence": "descripción del catálogo BlackArch"
+      }
+    },
+    {
+      "tool": {
+        "name": "rifiuti2",
+        "version": "0.8.2",
+        "description": "A rewrite of rifiuti, a great tool from Foundstone folks for analyzing Windows Recycle Bin INFO2 file.",
+        "category": "blackarch-forensic",
+        "homepage": "https://github.com/abelcheung/rifiuti2"
+      },
+      "status": "documented",
+      "card": {
+        "reviewed_catalog_version": "0.8.2",
+        "summary": "Analiza metadatos de la papelera de Windows en archivos INFO2.",
+        "inputs": [
+          "info2"
+        ],
+        "outputs": [],
+        "privileges": "unknown",
+        "source": "https://github.com/abelcheung/rifiuti2",
+        "evidence": "documentación del proyecto"
+      }
+    },
+    {
+      "tool": {
+        "name": "sagan",
+        "version": "2.0.2",
+        "description": "A snort-like log analysis engine.",
+        "category": "blackarch-ids",
+        "homepage": "https://quadrantsec.com/sagan_log_analysis_engine/"
+      },
+      "status": "documented",
+      "card": {
+        "reviewed_catalog_version": "2.0.2",
+        "summary": "Analiza registros con un motor similar a Snort.",
+        "inputs": [
+          "logs"
+        ],
+        "outputs": [],
+        "privileges": "unknown",
+        "source": "https://quadrantsec.com/sagan_log_analysis_engine/",
+        "evidence": "descripción del catálogo BlackArch"
+      }
+    },
+    {
+      "tool": {
+        "name": "tcpdstat",
+        "version": "4.be5bd28",
+        "description": "Get protocol statistics from tcpdump pcap files.",
+        "category": "blackarch-networking",
+        "homepage": "https://github.com/netik/tcpdstat"
+      },
+      "status": "documented",
+      "card": {
+        "reviewed_catalog_version": "4.be5bd28",
+        "summary": "Resume estadísticas de protocolos de una captura tcpdump.",
+        "inputs": [
+          "pcap"
+        ],
+        "outputs": [],
+        "privileges": "unknown",
+        "source": "https://github.com/netik/tcpdstat",
+        "evidence": "descripción del catálogo BlackArch"
+      }
+    }
+  ],
+  "compare": {
+    "tools": [
+      {
+        "tool": {
+          "name": "autopsy",
+          "version": "4.23.1",
+          "description": "The forensic browser. A GUI for the Sleuth Kit.",
+          "category": "blackarch-forensic",
+          "homepage": "https://github.com/sleuthkit/autopsy"
+        },
+        "status": "stale",
+        "card": {
+          "reviewed_catalog_version": "4.22.1",
+          "summary": "Ofrece una interfaz gráfica para análisis forense.",
+          "inputs": [],
+          "outputs": [],
+          "privileges": "unknown",
+          "source": "https://github.com/sleuthkit/autopsy",
+          "evidence": "descripción del catálogo BlackArch"
+        },
+        "local": {
+          "name": "autopsy",
+          "installed": true,
+          "source": "package"
+        },
+        "installed_version": "1:4.23.1-3"
+      },
+      {
+        "tool": {
+          "name": "packetq",
+          "version": "311.9ebf537",
+          "description": "A tool that provides a basic SQL-frontend to PCAP-files.",
+          "category": "blackarch-networking",
+          "homepage": "https://github.com/DNS-OARC/PacketQ"
+        },
+        "status": "documented",
+        "card": {
+          "reviewed_catalog_version": "311.9ebf537",
+          "summary": "Consulta capturas PCAP con SQL.",
+          "inputs": [
+            "pcap"
+          ],
+          "outputs": [
+            "json",
+            "csv",
+            "xml"
+          ],
+          "privileges": "unknown",
+          "source": "https://github.com/DNS-OARC/PacketQ#readme",
+          "evidence": "documentación del proyecto"
+        },
+        "local": {
+          "name": "packetq",
+          "installed": false,
+          "source": "package"
+        }
+      },
+      {
+        "tool": {
+          "name": "pcapfix",
+          "version": "1.1.7",
+          "description": "Tries to repair your broken pcap and pcapng files.",
+          "category": "blackarch-networking",
+          "homepage": "http://f00l.de/pcapfix/"
+        },
+        "status": "documented",
+        "card": {
+          "reviewed_catalog_version": "1.1.7",
+          "summary": "Repara archivos de captura dañados.",
+          "inputs": [
+            "pcap",
+            "pcapng"
+          ],
+          "outputs": [
+            "pcap",
+            "pcapng"
+          ],
+          "privileges": "unknown",
+          "source": "http://f00l.de/pcapfix/",
+          "evidence": "descripción del catálogo BlackArch"
+        },
+        "local": {
+          "name": "pcapfix",
+          "installed": false,
+          "source": "package"
+        }
+      },
+      {
+        "tool": {
+          "name": "tcpdstat",
+          "version": "4.be5bd28",
+          "description": "Get protocol statistics from tcpdump pcap files.",
+          "category": "blackarch-networking",
+          "homepage": "https://github.com/netik/tcpdstat"
+        },
+        "status": "documented",
+        "card": {
+          "reviewed_catalog_version": "4.be5bd28",
+          "summary": "Resume estadísticas de protocolos de una captura tcpdump.",
+          "inputs": [
+            "pcap"
+          ],
+          "outputs": [],
+          "privileges": "unknown",
+          "source": "https://github.com/netik/tcpdstat",
+          "evidence": "descripción del catálogo BlackArch"
+        },
+        "local": {
+          "name": "tcpdstat",
+          "installed": false,
+          "source": "package"
+        }
+      }
+    ]
+  },
+  "fallback": {
+    "results": [
+      {
+        "name": "packetq",
+        "version": "311.9ebf537",
+        "description": "A tool that provides a basic SQL-frontend to PCAP-files.",
+        "category": "blackarch-networking",
+        "homepage": "https://github.com/DNS-OARC/PacketQ"
+      }
+    ],
+    "suggestions": [],
+    "mode": "lexical",
+    "warning": "se usó búsqueda textual: índice semántico no disponible: no hay un índice semántico construido",
+    "capability_coverage": {
+      "catalog_tools": 146,
+      "current_cards": 3,
+      "matching_cards": 1
+    }
+  },
+  "literal": {
+    "results": [
+      {
+        "name": "packetq",
+        "version": "311.9ebf537",
+        "description": "A tool that provides a basic SQL-frontend to PCAP-files.",
+        "category": "blackarch-networking",
+        "homepage": "https://github.com/DNS-OARC/PacketQ"
+      }
+    ],
+    "suggestions": [],
+    "mode": "hybrid",
+    "capability_coverage": {
+      "catalog_tools": 6,
+      "current_cards": 3,
+      "matching_cards": 1
+    },
+    "match_sources": {
+      "packetq": "texto y semántica"
+    }
+  },
+  "semantic": {
+    "results": [
+      {
+        "name": "packetq",
+        "version": "311.9ebf537",
+        "description": "A tool that provides a basic SQL-frontend to PCAP-files.",
+        "category": "blackarch-networking",
+        "homepage": "https://github.com/DNS-OARC/PacketQ"
+      }
+    ],
+    "suggestions": [],
+    "mode": "hybrid",
+    "capability_coverage": {
+      "catalog_tools": 6,
+      "current_cards": 3,
+      "matching_cards": 1
+    },
+    "match_sources": {
+      "packetq": "semántica"
+    }
+  },
+  "control": {
+    "results": [
+      {
+        "name": "pcapfex",
+        "version": "60.c51055a",
+        "description": "Packet CAPture Forensic Evidence eXtractor.",
+        "category": "blackarch-networking",
+        "homepage": "https://github.com/vikwin/pcapfex"
+      },
+      {
+        "name": "dripcap",
+        "version": "0.6.15",
+        "description": "Caffeinated Packet Analyzer.",
+        "category": "blackarch-networking",
+        "homepage": "https://github.com/dripcap/dripcap"
+      },
+      {
+        "name": "tcpdstat",
+        "version": "4.be5bd28",
+        "description": "Get protocol statistics from tcpdump pcap files.",
+        "category": "blackarch-networking",
+        "homepage": "https://github.com/netik/tcpdstat"
+      },
+      {
+        "name": "pcapxray",
+        "version": "retest-stale",
+        "description": "A Network Forensics Tool - To visualize a Packet Capture offline as a Network Diagram including device identification, highlight important communication and file extraction.",
+        "category": "blackarch-forensic",
+        "homepage": "https://github.com/Srinivas11789/PcapXray"
+      },
+      {
+        "name": "packetq",
+        "version": "311.9ebf537",
+        "description": "A tool that provides a basic SQL-frontend to PCAP-files.",
+        "category": "blackarch-networking",
+        "homepage": "https://github.com/DNS-OARC/PacketQ"
+      },
+      {
+        "name": "pcapfix",
+        "version": "1.1.7",
+        "description": "Tries to repair your broken pcap and pcapng files.",
+        "category": "blackarch-networking",
+        "homepage": "http://f00l.de/pcapfix/"
+      }
+    ],
+    "suggestions": [],
+    "mode": "hybrid",
+    "match_sources": {
+      "dripcap": "semántica",
+      "packetq": "semántica",
+      "pcapfex": "semántica",
+      "pcapfix": "semántica",
+      "pcapxray": "semántica",
+      "tcpdstat": "semántica"
+    }
+  },
+  "expired": {
+    "results": [
+      {
+        "name": "packetq",
+        "version": "311.9ebf537",
+        "description": "A tool that provides a basic SQL-frontend to PCAP-files.",
+        "category": "blackarch-networking",
+        "homepage": "https://github.com/DNS-OARC/PacketQ"
+      }
+    ],
+    "suggestions": [],
+    "mode": "lexical",
+    "warning": "se usó búsqueda textual: índice semántico desactualizado o inválido",
+    "capability_coverage": {
+      "catalog_tools": 6,
+      "current_cards": 3,
+      "matching_cards": 1
+    }
+  },
+  "e5": {
+    "catalog_tools": 2880,
+    "generation": "b57b4e817cbbf583477d4d76f206ffdc5ec2bb698b64617b74740a98c0dc353b",
+    "results": [
+      {
+        "mode": "lexical",
+        "threshold": null,
+        "hits": 2,
+        "answerable": 8,
+        "abstentions": 6,
+        "unsupported": 6,
+        "p95_ms": 36.5,
+        "queries": [
+          {
+            "query": "consultar una captura de red con SQL",
+            "expected": [
+              "packetq"
+            ],
+            "top10": [],
+            "elapsed_ms": 36.5
+          },
+          {
+            "query": "query a packet capture with SQL",
+            "expected": [
+              "packetq"
+            ],
+            "top10": [],
+            "elapsed_ms": 29.2
+          },
+          {
+            "query": "reparar una captura pcapng dañada",
+            "expected": [
+              "pcapfix"
+            ],
+            "top10": [],
+            "elapsed_ms": 30.0
+          },
+          {
+            "query": "repair a corrupt capture",
+            "expected": [
+              "pcapfix"
+            ],
+            "top10": [],
+            "elapsed_ms": 27.4
+          },
+          {
+            "query": "estadísticas de protocolos de una captura",
+            "expected": [
+              "tcpdstat"
+            ],
+            "top10": [],
+            "elapsed_ms": 32.7
+          },
+          {
+            "query": "get protocol statistics from a tcpdump capture",
+            "expected": [
+              "tcpdstat"
+            ],
+            "top10": [],
+            "elapsed_ms": 32.8
+          },
+          {
+            "query": "packetq",
+            "expected": [
+              "packetq"
+            ],
+            "top10": [
+              "packetq"
+            ],
+            "elapsed_ms": 20.5
+          },
+          {
+            "query": "pcapfix",
+            "expected": [
+              "pcapfix"
+            ],
+            "top10": [
+              "pcapfix"
+            ],
+            "elapsed_ms": 22.6
+          },
+          {
+            "query": "receta de galletas de avena",
+            "expected": [],
+            "top10": [],
+            "elapsed_ms": 27.0
+          },
+          {
+            "query": "calculate an exchange rate",
+            "expected": [],
+            "top10": [],
+            "elapsed_ms": 25.7
+          },
+          {
+            "query": "comprimir una carpeta de fotos",
+            "expected": [],
+            "top10": [],
+            "elapsed_ms": 27.4
+          },
+          {
+            "query": "translate a subtitle file",
+            "expected": [],
+            "top10": [],
+            "elapsed_ms": 25.6
+          },
+          {
+            "query": "reproducir un video de mi cámara",
+            "expected": [],
+            "top10": [],
+            "elapsed_ms": 28.7
+          },
+          {
+            "query": "edit a photograph",
+            "expected": [],
+            "top10": [],
+            "elapsed_ms": 27.8
+          }
+        ]
+      },
+      {
+        "mode": "hybrid",
+        "threshold": -1,
+        "hits": 8,
+        "answerable": 8,
+        "abstentions": 0,
+        "unsupported": 6,
+        "p95_ms": 1855.6,
+        "queries": [
+          {
+            "query": "consultar una captura de red con SQL",
+            "expected": [
+              "packetq"
+            ],
+            "top10": [
+              "packetq"
+            ],
+            "elapsed_ms": 1701.4
+          },
+          {
+            "query": "query a packet capture with SQL",
+            "expected": [
+              "packetq"
+            ],
+            "top10": [
+              "packetq"
+            ],
+            "elapsed_ms": 1667.0
+          },
+          {
+            "query": "reparar una captura pcapng dañada",
+            "expected": [
+              "pcapfix"
+            ],
+            "top10": [
+              "pcapfix"
+            ],
+            "elapsed_ms": 1855.6
+          },
+          {
+            "query": "repair a corrupt capture",
+            "expected": [
+              "pcapfix"
+            ],
+            "top10": [
+              "pcapfix"
+            ],
+            "elapsed_ms": 1792.4
+          },
+          {
+            "query": "estadísticas de protocolos de una captura",
+            "expected": [
+              "tcpdstat"
+            ],
+            "top10": [
+              "tcpdstat",
+              "packetq",
+              "pcapfix"
+            ],
+            "elapsed_ms": 1821.0
+          },
+          {
+            "query": "get protocol statistics from a tcpdump capture",
+            "expected": [
+              "tcpdstat"
+            ],
+            "top10": [
+              "tcpdstat",
+              "packetq",
+              "pcapfix"
+            ],
+            "elapsed_ms": 1650.0
+          },
+          {
+            "query": "packetq",
+            "expected": [
+              "packetq"
+            ],
+            "top10": [
+              "packetq"
+            ],
+            "elapsed_ms": 1698.6
+          },
+          {
+            "query": "pcapfix",
+            "expected": [
+              "pcapfix"
+            ],
+            "top10": [
+              "pcapfix"
+            ],
+            "elapsed_ms": 1739.6
+          },
+          {
+            "query": "receta de galletas de avena",
+            "expected": [],
+            "top10": [
+              "packetq"
+            ],
+            "elapsed_ms": 1668.8
+          },
+          {
+            "query": "calculate an exchange rate",
+            "expected": [],
+            "top10": [
+              "packetq"
+            ],
+            "elapsed_ms": 1734.5
+          },
+          {
+            "query": "comprimir una carpeta de fotos",
+            "expected": [],
+            "top10": [
+              "pcapfix"
+            ],
+            "elapsed_ms": 1563.0
+          },
+          {
+            "query": "translate a subtitle file",
+            "expected": [],
+            "top10": [
+              "pcapfix"
+            ],
+            "elapsed_ms": 1482.4
+          },
+          {
+            "query": "reproducir un video de mi cámara",
+            "expected": [],
+            "top10": [
+              "pcapfix",
+              "tcpdstat",
+              "packetq"
+            ],
+            "elapsed_ms": 1487.0
+          },
+          {
+            "query": "edit a photograph",
+            "expected": [],
+            "top10": [
+              "packetq",
+              "pcapfix",
+              "tcpdstat"
+            ],
+            "elapsed_ms": 1442.7
+          }
+        ]
+      },
+      {
+        "mode": "hybrid",
+        "threshold": 0.839,
+        "hits": 5,
+        "answerable": 8,
+        "abstentions": 6,
+        "unsupported": 6,
+        "p95_ms": 2970.3,
+        "queries": [
+          {
+            "query": "consultar una captura de red con SQL",
+            "expected": [
+              "packetq"
+            ],
+            "top10": [],
+            "elapsed_ms": 1485.9
+          },
+          {
+            "query": "query a packet capture with SQL",
+            "expected": [
+              "packetq"
+            ],
+            "top10": [
+              "packetq"
+            ],
+            "elapsed_ms": 1468.5
+          },
+          {
+            "query": "reparar una captura pcapng dañada",
+            "expected": [
+              "pcapfix"
+            ],
+            "top10": [],
+            "elapsed_ms": 1536.2
+          },
+          {
+            "query": "repair a corrupt capture",
+            "expected": [
+              "pcapfix"
+            ],
+            "top10": [
+              "pcapfix"
+            ],
+            "elapsed_ms": 1686.8
+          },
+          {
+            "query": "estadísticas de protocolos de una captura",
+            "expected": [
+              "tcpdstat"
+            ],
+            "top10": [],
+            "elapsed_ms": 1496.1
+          },
+          {
+            "query": "get protocol statistics from a tcpdump capture",
+            "expected": [
+              "tcpdstat"
+            ],
+            "top10": [
+              "tcpdstat"
+            ],
+            "elapsed_ms": 1601.7
+          },
+          {
+            "query": "packetq",
+            "expected": [
+              "packetq"
+            ],
+            "top10": [
+              "packetq"
+            ],
+            "elapsed_ms": 1473.2
+          },
+          {
+            "query": "pcapfix",
+            "expected": [
+              "pcapfix"
+            ],
+            "top10": [
+              "pcapfix"
+            ],
+            "elapsed_ms": 1513.4
+          },
+          {
+            "query": "receta de galletas de avena",
+            "expected": [],
+            "top10": [],
+            "elapsed_ms": 1501.5
+          },
+          {
+            "query": "calculate an exchange rate",
+            "expected": [],
+            "top10": [],
+            "elapsed_ms": 1514.4
+          },
+          {
+            "query": "comprimir una carpeta de fotos",
+            "expected": [],
+            "top10": [],
+            "elapsed_ms": 1568.0
+          },
+          {
+            "query": "translate a subtitle file",
+            "expected": [],
+            "top10": [],
+            "elapsed_ms": 1748.1
+          },
+          {
+            "query": "reproducir un video de mi cámara",
+            "expected": [],
+            "top10": [],
+            "elapsed_ms": 1582.9
+          },
+          {
+            "query": "edit a photograph",
+            "expected": [],
+            "top10": [],
+            "elapsed_ms": 2970.3
+          }
+        ]
+      }
+    ]
+  },
+  "scans": [
+    {
+      "alias": "E1",
+      "file": "evidence/3234e191cedfbea50f7506b4c6327d32d076056a9f77ddb9f9df4668d7a3fd68.xml",
+      "has_state": true,
+      "sha256": "3234e191cedfbea50f7506b4c6327d32d076056a9f77ddb9f9df4668d7a3fd68",
+      "time": "2026-05-28T20:26:41Z",
+      "time_source": "scan_time"
+    },
+    {
+      "alias": "E2",
+      "file": "evidence/cc930283e61e080fd5e566d88487788e819918fec3d200e4f98efdbd693ea9dc.xml",
+      "has_state": true,
+      "sha256": "cc930283e61e080fd5e566d88487788e819918fec3d200e4f98efdbd693ea9dc",
+      "time": "2026-05-28T20:26:41Z",
+      "time_source": "scan_time"
+    }
+  ],
+  "diff": {
+    "chronology": "ambiguous",
+    "warnings": [
+      "Las fechas de escaneo coinciden. Se usó el orden indicado."
+    ],
+    "before": {
+      "sha256": "3234e191cedfbea50f7506b4c6327d32d076056a9f77ddb9f9df4668d7a3fd68",
+      "time": "2026-05-28T20:26:41Z",
+      "time_source": "scan_time"
+    },
+    "after": {
+      "sha256": "cc930283e61e080fd5e566d88487788e819918fec3d200e4f98efdbd693ea9dc",
+      "time": "2026-05-28T20:26:41Z",
+      "time_source": "scan_time"
+    },
+    "entries": [
+      {
+        "change": "cerrado_no_accesible",
+        "host": "192.0.2.1",
+        "protocol": "tcp",
+        "port": 443,
+        "before": "open",
+        "after": "filtered",
+        "before_services": [
+          {
+            "name": "https",
+            "product": "",
+            "version": ""
+          }
+        ]
+      }
+    ],
+    "unchanged": 0,
+    "counts": {
+      "cerrado_no_accesible": 1
+    }
+  },
+  "reverse": {
+    "chronology": "ambiguous",
+    "warnings": [
+      "Las fechas de escaneo coinciden. Se usó el orden indicado."
+    ],
+    "before": {
+      "sha256": "cc930283e61e080fd5e566d88487788e819918fec3d200e4f98efdbd693ea9dc",
+      "time": "2026-05-28T20:26:41Z",
+      "time_source": "scan_time"
+    },
+    "after": {
+      "sha256": "3234e191cedfbea50f7506b4c6327d32d076056a9f77ddb9f9df4668d7a3fd68",
+      "time": "2026-05-28T20:26:41Z",
+      "time_source": "scan_time"
+    },
+    "entries": [
+      {
+        "change": "nuevo_abierto",
+        "host": "192.0.2.1",
+        "protocol": "tcp",
+        "port": 443,
+        "before": "filtered",
+        "after": "open",
+        "after_services": [
+          {
+            "name": "https",
+            "product": "",
+            "version": ""
+          }
+        ]
+      }
+    ],
+    "unchanged": 0,
+    "counts": {
+      "nuevo_abierto": 1
+    }
+  },
+  "history-diff": {
+    "before_id": "312eddbefa7003b532e3134813b8aed77f5c73a12948f127a750b9bfe9275607",
+    "after_id": "b350bbfd9ea69bc5dc2e6164ee38a238687c06708f4d275bc9ba778cd6347b2f",
+    "same_source": false,
+    "comparable_protocols": true,
+    "packets": {
+      "before": 2,
+      "after": 1
+    },
+    "captured_bytes": {
+      "before": 96,
+      "after": 42
+    },
+    "original_bytes": {
+      "before": 96,
+      "after": 82
+    },
+    "truncated_packets": {
+      "before": 0,
+      "after": 1
+    },
+    "protocols": {
+      "ipv4_tcp": {
+        "before": 1,
+        "after": 0
+      },
+      "ipv4_udp": {
+        "before": 1,
+        "after": 1
+      }
+    }
+  },
+  "mixed": {
+    "format": "pcapng",
+    "link_type": 0,
+    "snap_length": 0,
+    "timestamp_resolution": "per_interface",
+    "packets": 554,
+    "captured_bytes": 457151,
+    "original_bytes": 457151,
+    "truncated_packets": 0,
+    "earliest_packet": "1970-01-01T00:00:00Z",
+    "latest_packet": "2022-11-15T11:05:43.193835Z",
+    "protocols": {
+      "arp": 7,
+      "ethernet_other": 6,
+      "ipv4_icmp": 20,
+      "ipv4_tcp": 486,
+      "ipv4_udp": 27,
+      "ipv6_icmp": 2,
+      "ipv6_ospf": 2,
+      "ipv6_other": 1,
+      "ipv6_udp": 3
+    },
+    "link_types": [
+      1,
+      113,
+      276
+    ],
+    "coverage": {
+      "link_type_supported": true,
+      "classified_packets": 547,
+      "unclassified_packets": 7,
+      "unclassified_reasons": {
+        "incomplete_ipv6_extension": 1,
+        "unsupported_ether_type": 6
+      }
+    }
+  },
+  "perf": [
+    {
+      "canceled": false,
+      "seconds": 2.3469034550000742,
+      "rss_kib": 48696,
+      "exit": 0,
+      "bytes": 570451200,
+      "summary": {
+        "format": "pcapng",
+        "link_type": 0,
+        "snap_length": 0,
+        "timestamp_resolution": "per_interface",
+        "packets": 664800,
+        "captured_bytes": 548581200,
+        "original_bytes": 548581200,
+        "truncated_packets": 0,
+        "earliest_packet": "1970-01-01T00:00:00Z",
+        "latest_packet": "2022-11-15T11:05:43.193835Z",
+        "protocols": {
+          "arp": 8400,
+          "ethernet_other": 7200,
+          "ipv4_icmp": 24000,
+          "ipv4_tcp": 583200,
+          "ipv4_udp": 32400,
+          "ipv6_icmp": 2400,
+          "ipv6_ospf": 2400,
+          "ipv6_other": 1200,
+          "ipv6_udp": 3600
+        },
+        "link_types": [
+          1,
+          113,
+          276
+        ],
+        "coverage": {
+          "link_type_supported": true,
+          "classified_packets": 656400,
+          "unclassified_packets": 8400,
+          "unclassified_reasons": {
+            "incomplete_ipv6_extension": 1200,
+            "unsupported_ether_type": 7200
+          }
+        }
+      },
+      "stderr": ""
+    },
+    {
+      "canceled": true,
+      "seconds": 0.05165194599999268,
+      "rss_kib": 32556,
+      "exit": 1,
+      "bytes": 570451200,
+      "summary": null,
+      "stderr": "{\"error\":\"context canceled\"}\n"
+    }
+  ],
+  "references": {
+    "sll2.pcap.ref": {
+      "tshark": "3 211 211",
+      "blackarch": {
+        "format": "pcap",
+        "link_type": 276,
+        "snap_length": 262144,
+        "timestamp_resolution": "microseconds",
+        "packets": 3,
+        "captured_bytes": 211,
+        "original_bytes": 211,
+        "truncated_packets": 0,
+        "earliest_packet": "2022-11-15T11:05:43.193355Z",
+        "latest_packet": "2022-11-15T11:05:43.193835Z",
+        "protocols": {
+          "ipv4_tcp": 3
+        },
+        "coverage": {
+          "link_type_supported": true,
+          "classified_packets": 3,
+          "unclassified_packets": 0,
+          "unclassified_reasons": {}
+        }
+      }
+    },
+    "sll.pcap.ref": {
+      "tshark": "518 451558 451558",
+      "blackarch": {
+        "format": "pcap",
+        "link_type": 113,
+        "snap_length": 65535,
+        "timestamp_resolution": "microseconds",
+        "packets": 518,
+        "captured_bytes": 451558,
+        "original_bytes": 451558,
+        "truncated_packets": 0,
+        "earliest_packet": "2016-06-14T21:17:47.790511Z",
+        "latest_packet": "2016-06-14T21:18:38.808423Z",
+        "protocols": {
+          "arp": 7,
+          "ipv4_tcp": 483,
+          "ipv4_udp": 27,
+          "ipv6_udp": 1
+        },
+        "coverage": {
+          "link_type_supported": true,
+          "classified_packets": 518,
+          "unclassified_packets": 0,
+          "unclassified_reasons": {}
+        }
+      }
+    },
+    "options.pcapng.ref": {
+      "tshark": "7 696 696",
+      "blackarch": {
+        "format": "pcapng",
+        "link_type": 1,
+        "snap_length": 0,
+        "timestamp_resolution": "per_interface",
+        "packets": 7,
+        "captured_bytes": 696,
+        "original_bytes": 696,
+        "truncated_packets": 0,
+        "earliest_packet": "1970-01-01T00:00:00Z",
+        "latest_packet": "2012-03-11T14:31:41.020768Z",
+        "protocols": {
+          "ipv6_icmp": 2,
+          "ipv6_ospf": 2,
+          "ipv6_other": 1,
+          "ipv6_udp": 2
+        },
+        "link_types": [
+          1
+        ],
+        "coverage": {
+          "link_type_supported": true,
+          "classified_packets": 6,
+          "unclassified_packets": 1,
+          "unclassified_reasons": {
+            "incomplete_ipv6_extension": 1
+          }
+        }
+      }
+    },
+    "VlanPackets.pcap.ref": {
+      "tshark": "26 4686 4686",
+      "blackarch": {
+        "format": "pcap",
+        "link_type": 1,
+        "snap_length": 65535,
+        "timestamp_resolution": "microseconds",
+        "packets": 26,
+        "captured_bytes": 4686,
+        "original_bytes": 4686,
+        "truncated_packets": 0,
+        "earliest_packet": "2010-06-29T19:41:35.135052Z",
+        "latest_packet": "2010-06-29T19:42:10.538713Z",
+        "protocols": {
+          "ethernet_other": 6,
+          "ipv4_icmp": 20
+        },
+        "coverage": {
+          "link_type_supported": true,
+          "classified_packets": 20,
+          "unclassified_packets": 6,
+          "unclassified_reasons": {
+            "unsupported_ether_type": 6
+          }
+        }
+      }
+    }
+  },
+  "mixed_reference": "554 457151 457151",
+  "lint": "0 issues.",
+  "report": "# Reporte: lab\n\nFuente: evidencia Nmap XML importada en este engagement. Los puertos abiertos son observaciones, no vulnerabilidades confirmadas.\n\nEvidencias: 2. Observaciones únicas de host/protocolo/puerto: 1.\n\n## Observaciones históricas\n\n| Host | Puerto | Servicios observados y fuentes | Evidencia |\n| --- | --- | --- | --- |\n| 192.0.2.1 | 443/tcp | https (E1) | E1 |\n\n## Evidencia\n\nLos SHA256 identifican el contenido archivado; no certifican su origen ni la veracidad del escaneo. Versiones distintas se conservan con sus fuentes; no implican un cambio temporal confirmado.\n\n| ID | SHA256 | Archivo | Hosts | Observaciones |\n| --- | --- | --- | --- | --- |\n| E1 | 3234e191cedfbea50f7506b4c6327d32d076056a9f77ddb9f9df4668d7a3fd68 | evidence/3234e191cedfbea50f7506b4c6327d32d076056a9f77ddb9f9df4668d7a3fd68.xml | 192.0.2.1 | 1 |\n| E2 | cc930283e61e080fd5e566d88487788e819918fec3d200e4f98efdbd693ea9dc | evidence/cc930283e61e080fd5e566d88487788e819918fec3d200e4f98efdbd693ea9dc.xml | 192.0.2.1 | 0 |\n\n## Cambios entre los escaneos seleccionados\n\n- Antes `3234e191cedfbea50f7506b4c6327d32d076056a9f77ddb9f9df4668d7a3fd68`\n- Después `cc930283e61e080fd5e566d88487788e819918fec3d200e4f98efdbd693ea9dc`\n\n**Aviso.** Las fechas de escaneo coinciden. Se usó el orden indicado.\n\n| Host | Puerto | Cambio |\n| --- | --- | --- |\n| 192.0.2.1 | 443/tcp | cerrado/no accesible (open→filtered) |\n\n## Resúmenes PCAP archivados\n\nLos conteos describen los registros capturados. Los cambios dependen de las condiciones de cada captura.\n\n- Registro `312eddbefa7003b532e3134813b8aed77f5c73a12948f127a750b9bfe9275607` · SHA256 de captura `3b3e53ac66826778ad4ca49dfd2c4392cb0afc2ac8c68f49be26e5e6bdee4d88` · 2 paquetes · 96 bytes capturados. Cobertura por cabeceras 2/2.\n\n- Registro `b350bbfd9ea69bc5dc2e6164ee38a238687c06708f4d275bc9ba778cd6347b2f` · SHA256 de captura `e302c1dc38ea5cf8fbe467b4bd0f46d970bda1d36e288c531b40b8bb4d940dfa` · 1 paquetes · 42 bytes capturados. Cobertura por cabeceras 1/1.\n"
+}

@@ -131,3 +131,43 @@ Pendiente conocido: el snapshot offline embebido del catálogo (`data/embed/`)
 todavía no está implementado, así que `update` requiere red la primera vez;
 sin sincronizar, el resto de los comandos avisan y no fallan silenciosamente
 (ver `errCatalogNotSynced` en `cmd/db.go`).
+
+
+## Roadmap A implementado
+
+La referencia de uso actual está en README.md. Nuevas capas:
+`localstate` detecta paquetes e interfaces sin cambiar el sistema;
+`engagement` mantiene scope JSON estricto y autorización en carpetas privadas;
+`runner` ejecuta únicamente plantillas revisadas (nmap-recon, nmap-discovery y nmap-web),
+con objetivos literales IP/CIDR, confirmación por paso y auditoría persistida;
+`findings` importa nmap XML y genera Markdown; `theme` comparte paleta CLI/TUI.
+
+`catalog.CatalogSource` y `install.PackageManager` separan origen y gestor.
+Go mínimo 1.25.0; CI compila Linux amd64/arm64 con CGO_ENABLED=0.
+`--json` es salida estructurada de comandos no interactivos. Los errores
+retornan estado fallido; los comandos no deben imprimir éxito para un error.
+La instalación TUI cede la terminal con tea.ExecProcess y no recoge contraseñas.
+No reintroducir bypasses de confirmación de pacman.
+
+`BLACKARCH_AI_PROVIDER` selecciona OpenRouter, Claude, Codex o auto. Los
+adaptadores CLI reciben prompts por stdin con herramientas restringidas;
+las respuestas jamás se convierten en ejecución de playbooks. La configuración
+administrada de cada proveedor puede seguir aplicándose. Los tests utilizan
+procesos falsos, fixtures y HTTP local, nunca instalaciones, redes objetivo ni
+consultas IA reales. La skill de revisión debe considerar especialmente
+alcance, auditoría, separación argv y protección de secretos en errores.
+
+`runner.Plan` comparte el constructor de comandos de `Runner.Run`. `run --dry-run`
+valida alcance y muestra argumentos/rutas con <run-id>, sin tocar archivos ni
+iniciar procesos. No aceptar JSON para ejecución interactiva. `nmap-web` solo
+comprueba puertos TCP fijos, sin -sV; -sV en nmap-recon conserva la detección
+de versiones de Nmap (incluidos sus scripts internos de categoría version).
+
+
+A5 ampliada: `findings.ImportNmap` archiva XML por SHA256 en evidence/;
+`findings.List` revalida el contenido y el alcance actual y construye una
+colección deduplicada por host/protocolo/puerto. Cada variante de servicio
+conserva los hashes que la respaldan, sin inventar temporalidad/severidad.
+`findings import/list` no depende del catálogo ni de IA. `report [xml]` usa
+el modo puntual existente cuando recibe archivo, y la colección archivada
+cuando se omite. Los reportes son de solo lectura salvo --output explícito.

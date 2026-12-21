@@ -1,0 +1,456 @@
+{
+  "fecha": "2026-12-16",
+  "base_git": "42cf8ca5c4ee997b16cd1195dd4e9efdca5da528 + cambios locales",
+  "modelo": "intfloat/multilingual-e5-small@614241f622f53c4eeff9890bdc4f31cfecc418b3",
+  "sha256": {
+    "ba": "77a898e4031273ba9b7d7b3117ebb4c9b77ceab3d258ed09d60ee6721378cb16",
+    "model/model.onnx": "ca456c06b3a9505ddfd9131408916dd79290368331e7d76bb621f1cba6bc8665",
+    "model/tokenizer.json": "0b44a9d7b51c3c62626640cda0e2c2f70fdacdc25bbbd68038369d14ebdf4c39",
+    "VlanPackets.pcap": "4855f1b710b308cba29cd8e4ec25720e8b18f8f7d3e855d0b7d52c19f71a6b8c",
+    "options.pcap": "c894962c97b4d6c2bdde8554f4746b99f5c3aa4c4bc3c5438b8b4216e16e35f2",
+    "sll.pcap": "0038b0246ba73b37ef9ee351eaa4f0665df4aed68375d126d032b01b575a3cb4",
+    "sll2.pcap": "003ce0c1681b2029a9b3dec3498fd1d6b22d253376d477ab51d16f3658897dc1",
+    "dhcp.pcap": "2471b5420bdac826eecf8f61a2bbb4a3eb20dbfab7c02ff2be502f349f368214",
+    "dhcp-nanosecond.pcap": "9373e166ae72064cda66fd70e1139cb4807f410c9eb4f865df719181e7e05023"
+  },
+  "catalogo_piloto": [
+    {
+      "name": "dripcap",
+      "version": "0.6.15",
+      "description": "Caffeinated Packet Analyzer.",
+      "category": "blackarch-networking"
+    },
+    {
+      "name": "packetq",
+      "version": "311.9ebf537",
+      "description": "A tool that provides a basic SQL-frontend to PCAP-files.",
+      "category": "blackarch-networking"
+    },
+    {
+      "name": "pcapfex",
+      "version": "60.c51055a",
+      "description": "Packet CAPture Forensic Evidence eXtractor.",
+      "category": "blackarch-networking"
+    },
+    {
+      "name": "pcapfix",
+      "version": "1.1.7",
+      "description": "Tries to repair your broken pcap and pcapng files.",
+      "category": "blackarch-networking"
+    },
+    {
+      "name": "pcapxray",
+      "version": "stale-test",
+      "description": "A Network Forensics Tool - To visualize a Packet Capture offline as a Network Diagram including device identification, highlight important communication and file extraction.",
+      "category": "blackarch-forensic"
+    },
+    {
+      "name": "tcpdstat",
+      "version": "4.be5bd28",
+      "description": "Get protocol statistics from tcpdump pcap files.",
+      "category": "blackarch-networking"
+    }
+  ],
+  "salidas": {
+    "literal": {
+      "results": [
+        {
+          "name": "packetq",
+          "version": "311.9ebf537",
+          "description": "A tool that provides a basic SQL-frontend to PCAP-files.",
+          "category": "blackarch-networking",
+          "homepage": "https://github.com/DNS-OARC/PacketQ"
+        }
+      ],
+      "suggestions": [],
+      "mode": "hybrid"
+    },
+    "semantic": {
+      "results": [
+        {
+          "name": "packetq",
+          "version": "311.9ebf537",
+          "description": "A tool that provides a basic SQL-frontend to PCAP-files.",
+          "category": "blackarch-networking",
+          "homepage": "https://github.com/DNS-OARC/PacketQ"
+        }
+      ],
+      "suggestions": [],
+      "mode": "hybrid"
+    },
+    "control": {
+      "results": [
+        {
+          "name": "pcapfex",
+          "version": "60.c51055a",
+          "description": "Packet CAPture Forensic Evidence eXtractor.",
+          "category": "blackarch-networking",
+          "homepage": "https://github.com/vikwin/pcapfex"
+        },
+        {
+          "name": "dripcap",
+          "version": "0.6.15",
+          "description": "Caffeinated Packet Analyzer.",
+          "category": "blackarch-networking",
+          "homepage": "https://github.com/dripcap/dripcap"
+        },
+        {
+          "name": "tcpdstat",
+          "version": "4.be5bd28",
+          "description": "Get protocol statistics from tcpdump pcap files.",
+          "category": "blackarch-networking",
+          "homepage": "https://github.com/netik/tcpdstat"
+        },
+        {
+          "name": "pcapxray",
+          "version": "stale-test",
+          "description": "A Network Forensics Tool - To visualize a Packet Capture offline as a Network Diagram including device identification, highlight important communication and file extraction.",
+          "category": "blackarch-forensic",
+          "homepage": "https://github.com/Srinivas11789/PcapXray"
+        },
+        {
+          "name": "packetq",
+          "version": "311.9ebf537",
+          "description": "A tool that provides a basic SQL-frontend to PCAP-files.",
+          "category": "blackarch-networking",
+          "homepage": "https://github.com/DNS-OARC/PacketQ"
+        },
+        {
+          "name": "pcapfix",
+          "version": "1.1.7",
+          "description": "Tries to repair your broken pcap and pcapng files.",
+          "category": "blackarch-networking",
+          "homepage": "http://f00l.de/pcapfix/"
+        }
+      ],
+      "suggestions": [],
+      "mode": "hybrid"
+    },
+    "lex": {
+      "results": [],
+      "suggestions": []
+    },
+    "fallback": {
+      "results": [
+        {
+          "name": "packetq",
+          "version": "311.9ebf537",
+          "description": "A tool that provides a basic SQL-frontend to PCAP-files.",
+          "category": "blackarch-networking",
+          "homepage": "https://github.com/DNS-OARC/PacketQ"
+        }
+      ],
+      "suggestions": [],
+      "mode": "lexical",
+      "warning": "se usó búsqueda textual: índice semántico no disponible: no hay un índice semántico construido"
+    },
+    "expired": {
+      "results": [
+        {
+          "name": "packetq",
+          "version": "311.9ebf537",
+          "description": "A tool that provides a basic SQL-frontend to PCAP-files.",
+          "category": "blackarch-networking",
+          "homepage": "https://github.com/DNS-OARC/PacketQ"
+        }
+      ],
+      "suggestions": [],
+      "mode": "lexical",
+      "warning": "se usó búsqueda textual: índice semántico desactualizado o inválido"
+    },
+    "old": {
+      "results": [],
+      "suggestions": [],
+      "mode": "hybrid"
+    },
+    "new": {
+      "results": [],
+      "suggestions": [],
+      "mode": "hybrid"
+    },
+    "reads": {
+      "results": [
+        {
+          "name": "tcpdstat",
+          "version": "4.be5bd28",
+          "description": "Get protocol statistics from tcpdump pcap files.",
+          "category": "blackarch-networking",
+          "homepage": "https://github.com/netik/tcpdstat"
+        },
+        {
+          "name": "pcapfix",
+          "version": "1.1.7",
+          "description": "Tries to repair your broken pcap and pcapng files.",
+          "category": "blackarch-networking",
+          "homepage": "http://f00l.de/pcapfix/"
+        }
+      ],
+      "suggestions": [],
+      "mode": "hybrid"
+    },
+    "full": {
+      "results": [
+        {
+          "name": "packetq",
+          "version": "311.9ebf537",
+          "description": "A tool that provides a basic SQL-frontend to PCAP-files.",
+          "category": "blackarch-networking",
+          "homepage": "https://github.com/DNS-OARC/PacketQ"
+        }
+      ],
+      "suggestions": [],
+      "mode": "hybrid"
+    },
+    "fullmeaning": {
+      "results": [
+        {
+          "name": "packetq",
+          "version": "311.9ebf537",
+          "description": "A tool that provides a basic SQL-frontend to PCAP-files.",
+          "category": "blackarch-networking",
+          "homepage": "https://github.com/DNS-OARC/PacketQ"
+        }
+      ],
+      "suggestions": [],
+      "mode": "hybrid"
+    },
+    "negative": {
+      "results": [
+        {
+          "name": "packetq",
+          "version": "311.9ebf537",
+          "description": "A tool that provides a basic SQL-frontend to PCAP-files.",
+          "category": "blackarch-networking",
+          "homepage": "https://github.com/DNS-OARC/PacketQ"
+        }
+      ],
+      "suggestions": [],
+      "mode": "hybrid"
+    },
+    "negative-threshold": {
+      "results": [],
+      "suggestions": [],
+      "mode": "hybrid"
+    },
+    "positive-threshold": {
+      "results": [],
+      "suggestions": [],
+      "mode": "hybrid"
+    },
+    "repair": {
+      "from_ai": false,
+      "mode": "hybrid",
+      "recommendations": [
+        {
+          "tool": {
+            "name": "pcapfix",
+            "version": "1.1.7",
+            "description": "Tries to repair your broken pcap and pcapng files.",
+            "category": "blackarch-networking",
+            "homepage": "http://f00l.de/pcapfix/"
+          },
+          "reason": "Tries to repair your broken pcap and pcapng files."
+        },
+        {
+          "tool": {
+            "name": "videosnarf",
+            "version": "0.63",
+            "description": "A new security assessment tool for pcap analysis",
+            "category": "blackarch-scanner",
+            "homepage": "http://ucsniff.sourceforge.net/videosnarf.html"
+          },
+          "reason": "A new security assessment tool for pcap analysis"
+        },
+        {
+          "tool": {
+            "name": "replayproxy",
+            "version": "1.1",
+            "description": "Forensic tool to replay web-based attacks (and also general HTTP traffic) that were captured in a pcap file.",
+            "category": "blackarch-forensic",
+            "homepage": "https://code.google.com/p/replayproxy/"
+          },
+          "reason": "Forensic tool to replay web-based attacks (and also general HTTP traffic) that were captured in a pcap file."
+        },
+        {
+          "tool": {
+            "name": "tcpdstat",
+            "version": "4.be5bd28",
+            "description": "Get protocol statistics from tcpdump pcap files.",
+            "category": "blackarch-networking",
+            "homepage": "https://github.com/netik/tcpdstat"
+          },
+          "reason": "Get protocol statistics from tcpdump pcap files."
+        },
+        {
+          "tool": {
+            "name": "net-creds",
+            "version": "87.07a25e1",
+            "description": "Sniffs sensitive data from interface or pcap.",
+            "category": "blackarch-sniffer",
+            "homepage": "https://github.com/DanMcInerney/net-creds"
+          },
+          "reason": "Sniffs sensitive data from interface or pcap."
+        }
+      ],
+      "warning": ""
+    },
+    "update": {
+      "tool_count": 2880,
+      "category_count": 49,
+      "uncategorized": 3,
+      "skipped": 0
+    },
+    "stalecard": {
+      "tool": {
+        "name": "autopsy",
+        "version": "4.23.1",
+        "description": "The forensic browser. A GUI for the Sleuth Kit.",
+        "category": "blackarch-forensic",
+        "homepage": "https://github.com/sleuthkit/autopsy"
+      },
+      "status": "stale",
+      "card": {
+        "reviewed_catalog_version": "4.22.1",
+        "summary": "Ofrece una interfaz gráfica para análisis forense.",
+        "inputs": [],
+        "outputs": [],
+        "privileges": "unknown",
+        "source": "https://github.com/sleuthkit/autopsy",
+        "evidence": "descripción del catálogo BlackArch"
+      }
+    },
+    "diff": {
+      "before": {
+        "sha256": "dc1ae9d7b5cbdd952fb20e97c8619b28f0193dd76cf26cbd310ad1ec0d8dc1c7",
+        "time": "2026-12-16T14:48:08Z",
+        "time_source": "imported_at"
+      },
+      "after": {
+        "sha256": "05017ba763c1abfff4c498612fdbe1298c6a74e17e121b613f22693a42499255",
+        "time": "2026-12-16T14:48:08Z",
+        "time_source": "imported_at"
+      },
+      "entries": [
+        {
+          "change": "cerrado_no_accesible",
+          "host": "192.0.2.1",
+          "protocol": "tcp",
+          "port": 443,
+          "before": "open",
+          "after": "filtered",
+          "before_services": [
+            {
+              "name": "https",
+              "product": "",
+              "version": ""
+            }
+          ]
+        }
+      ],
+      "unchanged": 0,
+      "counts": {
+        "cerrado_no_accesible": 1
+      }
+    },
+    "dhcpdiff": {
+      "before_id": "534a5dafefadb44f6fa11f83a15c9e10b9ff326e42c9d8c680e27c05c904e77c",
+      "after_id": "b42c5ff719d43e8b67ec689eda6ece9babdf037c98af741caa7765a3c4d3de61",
+      "same_source": false,
+      "comparable_protocols": true,
+      "packets": {
+        "before": 4,
+        "after": 4
+      },
+      "captured_bytes": {
+        "before": 1312,
+        "after": 1312
+      },
+      "original_bytes": {
+        "before": 1312,
+        "after": 1312
+      },
+      "truncated_packets": {
+        "before": 0,
+        "after": 0
+      },
+      "protocols": {
+        "ipv4_udp": {
+          "before": 4,
+          "after": 4
+        }
+      }
+    },
+    "citation": {
+      "status": "answered",
+      "intent": "protocols",
+      "selection": "latest_archived",
+      "answer": "Conteos por clasificación del lector:\nipv4_udp: 4",
+      "citations": [
+        {
+          "kind": "pcap_summary",
+          "id": "b42c5ff719d43e8b67ec689eda6ece9babdf037c98af741caa7765a3c4d3de61",
+          "source_name": "dhcp.pcap",
+          "source_sha256": "2471b5420bdac826eecf8f61a2bbb4a3eb20dbfab7c02ff2be502f349f368214",
+          "stored_at": "2026-12-16T14:48:08.300890688Z"
+        }
+      ]
+    }
+  },
+  "lint": [
+    "cmd/db_test.go:44:17: Error return value of `pre.UpsertTools` is not checked (errcheck)",
+    "\tpre.UpsertTools(context.Background(), []store.Tool{{Name: \"nmap\", Category: \"scanner\"}})",
+    "\t               ^",
+    "internal/store/sync_test.go:109:16: Error return value of `db.UpsertTools` is not checked (errcheck)",
+    "\tdb.UpsertTools(ctx, []Tool{{Name: \"a\", Category: \"x\"}})",
+    "\t              ^",
+    "internal/workhistory/history.go:115:19: Error return value of `root.Remove` is not checked (errcheck)",
+    "\tdefer root.Remove(temp)",
+    "\t                 ^",
+    "cmd/compare.go:83:3: QF1003: could use tagged switch on entry.Status (staticcheck)",
+    "\t\tif entry.Status == \"documented\" {",
+    "\t\t^",
+    "internal/findings/archive.go:468:6: func loadCollection is unused (unused)",
+    "func loadCollection(ctx context.Context, e *engagement.Engagement, base, root *os.Root) (Collection, int64, error) {",
+    "     ^",
+    "5 issues:",
+    "* errcheck: 3",
+    "* staticcheck: 1",
+    "* unused: 1"
+  ],
+  "pcap_referencia": [
+    "VlanPackets.pcap",
+    "[1,26,{\"ethernet_other\":6,\"ipv4_icmp\":20}]",
+    "     20 eth:ethertype:vlan:ethertype:vlan:ethertype",
+    "      4 eth:ethertype:vlan:llc:cdp",
+    "      2 eth:llc:cdp",
+    "four_ipv6_http_streams.pcap",
+    "[12,81,{\"link_type_unsupported\":81}]",
+    "     63 raw:ipv6:tcp",
+    "      9 raw:ipv6:tcp:http",
+    "      5 raw:ipv6:tcp:http:data-text-lines",
+    "      3 raw:ipv6:tcp:http:image-jfif",
+    "      1 raw:ipv6:tcp:http:image-gif",
+    "one_ipv6_http_stream.pcap",
+    "[101,19,{\"link_type_unsupported\":19}]",
+    "     13 raw:ipv6:tcp",
+    "      3 raw:ipv6:tcp:http:data-text-lines",
+    "      3 raw:ipv6:tcp:http",
+    "sll.pcap",
+    "[113,518,{\"link_type_unsupported\":518}]",
+    "    479 sll:ethertype:ip:tcp",
+    "     20 sll:ethertype:ip:udp:dns",
+    "      7 sll:ethertype:arp",
+    "      3 sll:ethertype:ip:udp:nbns",
+    "      3 sll:ethertype:ip:tcp:http",
+    "      2 sll:ethertype:ip:udp:rip",
+    "      1 sll:ethertype:ipv6:udp:mdns",
+    "sll2.pcap",
+    "[276,3,{\"link_type_unsupported\":3}]",
+    "      2 sll:ethertype:ip:tcp",
+    "      1 sll:ethertype:ip:tcp:tls"
+  ],
+  "bench": [
+    "True 0.12202861800051323 29128 1 b'' b'{\"error\":\"context canceled\"}\\n'",
+    "False 1.0796583840001404 31396 0 b'{\\n  \"link_type\": 1,\\n  \"snap_length\": 65535,\\n  \"timestamp_resolution\": \"microseconds\",\\n  \"packets\": 10000000,\\n  \"captured_bytes\": 480000000,\\n  \"original_bytes\": 480000000,\\n  \"truncated_packets\": 0,\\n  \"earliest_packet\": \"2023-11-14T22:13:20Z\",\\n  \"latest_packet\": \"2023-11-14T22:13:21Z\",\\n  \"protocols\": {\\n    \"ipv4_tcp\": 5000000,\\n    \"ipv4_udp\": 5000000\\n  }\\n}\\n' b''"
+  ]
+}
