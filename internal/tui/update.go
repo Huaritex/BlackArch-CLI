@@ -80,16 +80,6 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return m, nil
 
-	case installStartedMsg:
-		m.installEvents = msg.events
-		return m, waitForInstallEvent(msg.events)
-
-	case installLineMsg:
-		m.installOutput = append(m.installOutput, string(msg))
-		m.installViewport.SetContent(strings.Join(m.installOutput, "\n"))
-		m.installViewport.GotoBottom()
-		return m, waitForInstallEvent(m.installEvents)
-
 	case installDoneMsg:
 		m.installRunning = false
 		m.installDone = true
@@ -97,10 +87,18 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 
 	case askResultMsg:
+		if msg.request != m.askRequest {
+			return m, nil
+		}
+		if m.askCancel != nil {
+			m.askCancel()
+			m.askCancel = nil
+		}
 		m.loadingAsk = false
 		m.askErr = msg.err
 		m.askResults = msg.results
 		m.askFromAI = msg.fromAI
+		m.askSource = msg.source
 		m.askIdx = 0
 		return m, nil
 
@@ -201,8 +199,7 @@ func (m Model) startInstallConfirm() (tea.Model, tea.Cmd) {
 	m.installTarget = tool.Name
 	m.installTargets = nil
 	m.mode = modeConfirmInstall
-	m.installPassword.SetValue("")
-	return m, m.installPassword.Focus()
+	return m, nil
 }
 
 // startBatchInstallConfirm abre el mismo diálogo de confirmación que
@@ -216,8 +213,7 @@ func (m Model) startBatchInstallConfirm(toolNames []string) (tea.Model, tea.Cmd)
 	m.installTarget = ""
 	m.installTargets = toolNames
 	m.mode = modeConfirmInstall
-	m.installPassword.SetValue("")
-	return m, m.installPassword.Focus()
+	return m, nil
 }
 
 // startPlaybooks abre el listado de playbooks (tecla 'p'). Los playbooks ya

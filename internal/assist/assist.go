@@ -7,6 +7,7 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/huaritex/blackarch-cli/internal/query"
 	"github.com/huaritex/blackarch-cli/internal/store"
 	"github.com/huaritex/blackarch-cli/internal/translate"
 )
@@ -31,8 +32,8 @@ const (
 // Recommendation es una herramienta del catálogo sugerida para una consulta,
 // con la razón dada por el modelo (vacía si viene del fallback FTS).
 type Recommendation struct {
-	Tool   store.Tool
-	Reason string
+	Tool   store.Tool `json:"tool"`
+	Reason string     `json:"reason"`
 }
 
 // Warning es el aviso obligatorio que toda interfaz (cmd/ask, TUI) debe
@@ -77,7 +78,7 @@ func Recommend(ctx context.Context, db *store.DB, query string) ([]Recommendatio
 
 // Recommend implementa la lógica descrita en el doc de Recommend, usando las
 // dependencias configuradas en r.
-func (r *Recommender) Recommend(ctx context.Context, query string) ([]Recommendation, bool, error) {
+func (r *Recommender) Recommend(ctx context.Context, rawQuery string) ([]Recommendation, bool, error) {
 	maxCandidates := r.MaxCandidates
 	if maxCandidates <= 0 {
 		maxCandidates = defaultMaxCandidates
@@ -87,12 +88,18 @@ func (r *Recommender) Recommend(ctx context.Context, query string) ([]Recommenda
 		maxResults = defaultMaxResults
 	}
 
-	keywords := extractKeywords(query)
+	keywords := extractKeywords(rawQuery)
 	if len(keywords) == 0 {
 		return nil, false, nil
 	}
 
-	candidates, err := r.DB.SearchAny(ctx, keywords, "", maxCandidates)
+	normalized := query.Tokens(query.Normalize(strings.Join(keywords, " ")))
+	// Conservá los términos originales para mantener la recuperación amplia.
+	terms := append([]string(nil), normalized...)
+	for _, alternatives := range query.Segments(normalized) {
+		terms = append(terms, alternatives...)
+	}
+	candidates, err := r.DB.SearchAny(ctx, terms, "", maxCandidates)
 	if err != nil {
 		return nil, false, fmt.Errorf("assist: buscar candidatos: %w", err)
 	}
@@ -104,14 +111,21 @@ func (r *Recommender) Recommend(ctx context.Context, query string) ([]Recommenda
 		return fallback(candidates, maxResults), false, nil
 	}
 
-	raw, err := r.Chat(ctx, systemPrompt, buildUserPrompt(query, candidates))
+	raw, err := r.Chat(ctx, systemPrompt, buildUserPrompt(rawQuery, candidates))
 	if err != nil {
+		if ctx.Err() != nil {
+			return nil, false, ctx.Err()
+		}
 		return fallback(candidates, maxResults), false, nil
 	}
 
 	picks, err := parsePicks(raw)
 	if err != nil {
 		return fallback(candidates, maxResults), false, nil
+	}
+
+	if len(picks) == 0 {
+		return []Recommendation{}, true, nil
 	}
 
 	byName := make(map[string]store.Tool, len(candidates))
@@ -194,6 +208,9 @@ func parsePicks(raw string) ([]pick, error) {
 	var picks []pick
 	if err := json.Unmarshal([]byte(strings.TrimSpace(raw)), &picks); err != nil {
 		return nil, fmt.Errorf("assist: decodificar JSON de recomendaciones: %w", err)
+	}
+	if picks == nil {
+		return nil, fmt.Errorf("assist: se esperaba un array JSON de recomendaciones")
 	}
 	return picks, nil
 }

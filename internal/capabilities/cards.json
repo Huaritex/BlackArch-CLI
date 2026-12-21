@@ -1,0 +1,182 @@
+{
+  "packetq": {
+    "reviewed_catalog_version": "311.9ebf537",
+    "summary": "Consulta capturas PCAP con SQL.",
+    "inputs": [
+      "pcap"
+    ],
+    "outputs": [
+      "json",
+      "csv",
+      "xml"
+    ],
+    "source": "https://github.com/DNS-OARC/PacketQ#readme",
+    "evidence": "documentación del proyecto",
+    "privileges": "unknown",
+    "tasks": [
+      "pcap-analysis"
+    ],
+    "verification": "documentation"
+  },
+  "pcapfix": {
+    "reviewed_catalog_version": "1.1.7",
+    "summary": "Repara archivos de captura dañados.",
+    "inputs": [
+      "pcap",
+      "pcapng"
+    ],
+    "outputs": [
+      "pcap",
+      "pcapng"
+    ],
+    "source": "http://f00l.de/pcapfix/",
+    "evidence": "descripción del catálogo BlackArch",
+    "privileges": "unknown",
+    "tasks": [
+      "pcap-repair"
+    ],
+    "verification": "documentation"
+  },
+  "tcpdstat": {
+    "reviewed_catalog_version": "4.be5bd28",
+    "summary": "Resume estadísticas de protocolos de una captura tcpdump.",
+    "inputs": [
+      "pcap"
+    ],
+    "outputs": [],
+    "source": "https://github.com/netik/tcpdstat",
+    "evidence": "descripción del catálogo BlackArch",
+    "privileges": "unknown",
+    "tasks": [
+      "pcap-analysis"
+    ],
+    "verification": "documentation"
+  },
+  "pcapxray": {
+    "reviewed_catalog_version": "v5.2.r1.ga454d12",
+    "summary": "Visualiza una captura sin conexión como diagrama de red.",
+    "inputs": [],
+    "outputs": [],
+    "source": "https://github.com/Srinivas11789/PcapXray",
+    "evidence": "descripción del catálogo BlackArch",
+    "privileges": "unknown",
+    "tasks": [
+      "pcap-analysis"
+    ],
+    "verification": "documentation"
+  },
+  "afflib": {
+    "reviewed_catalog_version": "3.7.22",
+    "summary": "Trabaja con el formato AFF para imágenes forenses.",
+    "inputs": [],
+    "outputs": [],
+    "source": "https://github.com/sshock/AFFLIBv3",
+    "evidence": "descripción del catálogo BlackArch",
+    "privileges": "unknown",
+    "tasks": [
+      "disk-forensics"
+    ],
+    "verification": "documentation"
+  },
+  "dfir-ntfs": {
+    "reviewed_catalog_version": "1.1.20",
+    "summary": "Analiza estructuras NTFS para respuesta a incidentes.",
+    "inputs": [
+      "ntfs"
+    ],
+    "outputs": [],
+    "source": "https://github.com/msuhanov/dfir_ntfs",
+    "evidence": "descripción del catálogo BlackArch",
+    "privileges": "unknown",
+    "tasks": [
+      "disk-forensics"
+    ],
+    "verification": "documentation"
+  },
+  "mat": {
+    "reviewed_catalog_version": "0.6.1",
+    "summary": "Anonimiza metadatos mediante una CLI, una GUI o una biblioteca.",
+    "inputs": [],
+    "outputs": [],
+    "source": "https://mat.boum.org/",
+    "evidence": "descripción del catálogo BlackArch",
+    "privileges": "unknown",
+    "tasks": [
+      "metadata-privacy"
+    ],
+    "verification": "documentation"
+  },
+  "sagan": {
+    "reviewed_catalog_version": "2.0.2",
+    "summary": "Analiza registros con un motor similar a Snort.",
+    "inputs": [
+      "logs"
+    ],
+    "outputs": [],
+    "source": "https://quadrantsec.com/sagan_log_analysis_engine/",
+    "evidence": "descripción del catálogo BlackArch",
+    "privileges": "unknown",
+    "tasks": [
+      "log-analysis"
+    ],
+    "verification": "documentation"
+  },
+  "ipba2": {
+    "reviewed_catalog_version": "95.c03bd85",
+    "summary": "Explora copias de seguridad de iPhone y iPad.",
+    "inputs": [
+      "ios-backup"
+    ],
+    "outputs": [],
+    "source": "https://github.com/piccimario/iphone-backup-analyzer-2#readme",
+    "evidence": "documentación del proyecto",
+    "privileges": "unknown",
+    "tasks": [
+      "mobile-forensics"
+    ],
+    "verification": "documentation"
+  },
+  "autopsy": {
+    "reviewed_catalog_version": "4.22.1",
+    "summary": "Ofrece una interfaz gráfica para análisis forense.",
+    "inputs": [],
+    "outputs": [],
+    "source": "https://github.com/sleuthkit/autopsy",
+    "evidence": "descripción del catálogo BlackArch",
+    "privileges": "unknown",
+    "tasks": [
+      "disk-forensics"
+    ],
+    "verification": "documentation"
+  },
+  "evtkit": {
+    "reviewed_catalog_version": "8.af06db3",
+    "summary": "Repara archivos EVT adquiridos para su análisis forense.",
+    "inputs": [
+      "evt"
+    ],
+    "outputs": [],
+    "privileges": "unknown",
+    "source": "https://github.com/yarox24/evtkit",
+    "evidence": "documentación del proyecto",
+    "tasks": [
+      "log-repair"
+    ],
+    "verification": "documentation"
+  },
+  "rifiuti2": {
+    "reviewed_catalog_version": "0.8.2",
+    "summary": "Analiza metadatos de la papelera de Windows en archivos INFO2.",
+    "inputs": [
+      "info2"
+    ],
+    "outputs": [],
+    "privileges": "unknown",
+    "source": "https://github.com/abelcheung/rifiuti2",
+    "evidence": "documentación del proyecto",
+    "tasks": [
+      "disk-forensics"
+    ],
+    "verification": "documentation"
+  }
+}

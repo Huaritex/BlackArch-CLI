@@ -3,13 +3,14 @@ package cmd
 import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/lipgloss/table"
+	"github.com/huaritex/blackarch-cli/internal/theme"
 )
 
 const descriptionMaxLen = 60
 
 var (
-	tableHeaderStyle = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("#7D56F4"))
-	tableBorderColor = lipgloss.Color("#7D56F4")
+	tableHeaderStyle = lipgloss.NewStyle().Bold(true).Foreground(theme.Current().Accent)
+	tableBorderColor = theme.Current().Accent
 )
 
 // newTable arma una tabla Lipgloss con el estilo común de la CLI: bordes
@@ -39,3 +40,13 @@ func truncate(s string, maxLen int) string {
 	}
 	return string(runes[:maxLen-1]) + "…"
 }
+
+func applyTheme(p theme.Palette) {
+	cliPalette = p
+	tableHeaderStyle = tableHeaderStyle.Foreground(p.Accent)
+	tableBorderColor = p.Accent
+	playbookTitleStyle = playbookTitleStyle.Foreground(p.Good)
+	aiWarningStyle = aiWarningStyle.Foreground(p.Background).Background(p.Warn)
+}
+
+var cliPalette = theme.Current()

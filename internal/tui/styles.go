@@ -1,21 +1,23 @@
 package tui
 
 import "github.com/charmbracelet/lipgloss"
+import "github.com/huaritex/blackarch-cli/internal/theme"
 
 // Paleta consistente con el resto de la CLI (cmd/root.go, cmd/show.go,
 // cmd/table.go).
 var (
-	colorAccent = lipgloss.Color("#7D56F4")
-	colorGood   = lipgloss.Color("#04B575")
-	colorMuted  = lipgloss.Color("#626262")
-	colorWarn   = lipgloss.Color("#F2C94C")
-	colorError  = lipgloss.Color("#E63946")
+	palette     = theme.Current()
+	colorAccent = palette.Accent
+	colorGood   = palette.Good
+	colorMuted  = palette.Muted
+	colorWarn   = palette.Warn
+	colorError  = palette.Error
 )
 
 var (
 	panelTitleStyle  = lipgloss.NewStyle().Bold(true).Foreground(colorAccent)
 	titleStyle       = lipgloss.NewStyle().Bold(true).Foreground(colorGood)
-	selectedRowStyle = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("#FFFFFF")).Background(colorAccent)
+	selectedRowStyle = lipgloss.NewStyle().Bold(true).Foreground(palette.Text).Background(colorAccent)
 	mutedStyle       = lipgloss.NewStyle().Foreground(colorMuted)
 	statusBarStyle   = lipgloss.NewStyle().Foreground(colorMuted)
 	favoriteStyle    = lipgloss.NewStyle().Foreground(colorWarn)
@@ -34,7 +36,7 @@ func panelBorder(active bool) lipgloss.Style {
 	if active {
 		color = colorAccent
 	}
-	return lipgloss.NewStyle().BorderStyle(lipgloss.RoundedBorder()).BorderForeground(color)
+	return lipgloss.NewStyle().Foreground(palette.Text).Background(palette.Background).BorderStyle(lipgloss.RoundedBorder()).BorderForeground(color)
 }
 
 // truncate acorta s a maxLen runas, agregando "…" si fue recortado. maxLen
@@ -71,4 +73,23 @@ func visibleWindow(total, height, selected int) (start, end int) {
 		}
 	}
 	return start, end
+}
+
+// ApplyTheme updates the styles before starting a TUI program.
+func ApplyTheme(p theme.Palette) {
+	palette = p
+	colorAccent = p.Accent
+	colorGood = p.Good
+	colorMuted = p.Muted
+	colorWarn = p.Warn
+	colorError = p.Error
+	panelTitleStyle = panelTitleStyle.Foreground(p.Accent)
+	titleStyle = titleStyle.Foreground(p.Good)
+	selectedRowStyle = selectedRowStyle.Foreground(p.Text).Background(p.Accent)
+	mutedStyle = mutedStyle.Foreground(p.Muted)
+	statusBarStyle = statusBarStyle.Foreground(p.Muted).Background(p.Background)
+	favoriteStyle = favoriteStyle.Foreground(p.Warn)
+	errorStyle = errorStyle.Foreground(p.Error)
+	labelStyle = labelStyle.Foreground(p.Accent)
+	aiWarningStyle = aiWarningStyle.Foreground(p.Background).Background(p.Warn)
 }

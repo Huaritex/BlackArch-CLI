@@ -72,3 +72,45 @@ func TestParseEmptyInput(t *testing.T) {
 		t.Fatalf("Parse() = %+v, se esperaba una lista vacía", got)
 	}
 }
+
+func TestParseLineTable(t *testing.T) {
+	tests := []struct {
+		name    string
+		line    string
+		want    Tool
+		wantErr bool
+	}{
+		{"cinco campos", "a|1|desc|cat|http://h", Tool{"a", "1", "desc", "cat", "http://h"}, false},
+		{"pipe en descripcion", "proxybroker2|2.0|Find|check proxies|network|https://x", Tool{"proxybroker2", "2.0", "Find|check proxies", "network", "https://x"}, false},
+		{"varios pipes", "t|1|a|b|c|d|cat|hp", Tool{"t", "1", "a|b|c|d", "cat", "hp"}, false},
+		{"descripcion vacia con 6 campos", "t|1||x|cat|hp", Tool{"t", "1", "|x", "cat", "hp"}, false},
+		{"sin categoria", "t|1|d||hp", Tool{"t", "1", "d", "", "hp"}, false},
+		{"cuatro campos", "t|1|d|cat", Tool{}, true},
+		{"nombre vacio", "|1|d|cat|hp", Tool{}, true},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := parseLine(tc.line)
+			if (err != nil) != tc.wantErr {
+				t.Fatalf("err=%v wantErr=%v", err, tc.wantErr)
+			}
+			if got != tc.want {
+				t.Fatalf("got %+v want %+v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestParseWithStatsAndSanitize(t *testing.T) {
+	input := "ok|1|d\x1b[31mred|cat|http://x\n--evil|1|d|c|h\nbad line\n\nfoo/bar|1|d|c|h\n"
+	tools, stats, err := ParseWithStats(strings.NewReader(input))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(tools) != 1 || stats.Lines != 4 || stats.Skipped != 3 {
+		t.Fatalf("tools=%+v stats=%+v", tools, stats)
+	}
+	if tools[0].Description != "dred" {
+		t.Fatalf("description not sanitized: %q", tools[0].Description)
+	}
+}

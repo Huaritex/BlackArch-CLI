@@ -1,12 +1,15 @@
 package tui
 
 import (
+	"context"
+	"errors"
 	"strings"
 	"testing"
 
 	"github.com/charmbracelet/bubbles/spinner"
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
 
 	"github.com/huaritex/blackarch-cli/internal/assist"
 	"github.com/huaritex/blackarch-cli/internal/store"
@@ -14,7 +17,7 @@ import (
 
 func newTestAskModel(width, height int) Model {
 	m := Model{
-		spinner:   spinner.New(spinner.WithSpinner(spinner.Dot)),
+		ctx: context.Background(), spinner: spinner.New(spinner.WithSpinner(spinner.Dot)),
 		askInput:  textinput.New(),
 		favorites: map[string]bool{},
 	}
@@ -152,13 +155,13 @@ func TestViewAskResults_ShowsAIWarningOnlyWhenFromAI(t *testing.T) {
 	m.askFromAI = true
 
 	view := m.viewAskResults()
-	if !strings.Contains(view, assist.Warning) {
+	if !strings.Contains(strings.Join(strings.Fields(view), " "), assist.Warning) {
 		t.Fatal("viewAskResults() con fromAI=true debería mostrar assist.Warning")
 	}
 
 	m.askFromAI = false
 	view = m.viewAskResults()
-	if strings.Contains(view, assist.Warning) {
+	if strings.Contains(strings.Join(strings.Fields(view), " "), assist.Warning) {
 		t.Fatal("viewAskResults() con fromAI=false no debería mostrar assist.Warning")
 	}
 	if !strings.Contains(view, "sin ranking por IA") {
@@ -174,5 +177,50 @@ func TestViewAskResults_ShowsEmptyStateMessage(t *testing.T) {
 	view := m.viewAskResults()
 	if !strings.Contains(view, "No encontré herramientas") {
 		t.Fatal("viewAskResults() sin resultados debería mostrar el mensaje de catálogo sin coincidencias")
+	}
+}
+
+func TestLocalAssistResultAndCancellation(t *testing.T) {
+	var queryContext context.Context
+	m := newTestAskModel(100, 30).WithLocalAssist(context.Background(),
+		func(ctx context.Context, query string) ([]assist.Recommendation, string, error) {
+			queryContext = ctx
+			return []assist.Recommendation{{Tool: store.Tool{Name: "pcap-viewer"}, Reason: query}}, "Recuperación local (hybrid).", nil
+		})
+	m.mode, m.prevMode = modeAsk, modeBrowse
+	m.askInput.SetValue("analizar una captura")
+	loading, cmd := m.handleAskInputKey(tea.KeyMsg{Type: tea.KeyEnter})
+	message := cmd().(tea.BatchMsg)[0]()
+	aborted, _ := loading.(Model).handleAskResultsKey(tea.KeyMsg{Type: tea.KeyEsc})
+	if queryContext.Err() != context.Canceled {
+		t.Fatal("Esc no canceló la consulta local")
+	}
+	stale, _ := aborted.(Model).Update(message)
+	if got := stale.(Model); got.mode != modeBrowse || len(got.askResults) != 0 {
+		t.Fatal("la respuesta cancelada reapareció al volver al explorador")
+	}
+	loading, cmd = m.handleAskInputKey(tea.KeyMsg{Type: tea.KeyEnter})
+	finished, _ := loading.(Model).Update(cmd().(tea.BatchMsg)[0]())
+	view := finished.(Model).viewAskResults()
+	if !strings.Contains(view, "pcap-viewer") || !strings.Contains(view, "Recuperación local (hybrid)") {
+		t.Fatalf("faltan el resultado o su procedencia: %s", view)
+	}
+}
+
+func TestAskResultsWrapEmptyStateAndError(t *testing.T) {
+	m := newTestAskModel(45, 20)
+	m.askQuery = strings.Repeat("captura ", 10)
+	for _, err := range []error{nil, errors.New(strings.Repeat("fallo del motor local ", 10))} {
+		m.askErr = err
+		view := m.viewAskResults()
+		if lipgloss.Width(view) > m.width {
+			t.Fatalf("assistant view exceeds %d columns: %s", m.width, view)
+		}
+		if err == nil && !strings.Contains(view, "No encontré herramientas") {
+			t.Fatalf("missing empty state: %s", view)
+		}
+		if err != nil && !strings.Contains(view, "Error: fallo") {
+			t.Fatalf("missing error state: %s", view)
+		}
 	}
 }

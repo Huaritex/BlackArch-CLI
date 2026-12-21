@@ -14,6 +14,7 @@ import (
 
 func openTestDB(t *testing.T) *store.DB {
 	t.Helper()
+	t.Setenv("BLACKARCH_AI_PROVIDER", "openrouter")
 
 	db, err := store.Open(context.Background(), ":memory:")
 	if err != nil {

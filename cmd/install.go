@@ -2,9 +2,9 @@ package cmd
 
 import (
 	"bufio"
-	"context"
 	"errors"
 	"fmt"
+	"github.com/huaritex/blackarch-cli/internal/input"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -32,20 +32,21 @@ func init() {
 }
 
 func runInstall(cmd *cobra.Command, args []string) error {
-	ctx := context.Background()
+	if jsonOutput {
+		return fmt.Errorf("install requiere interacción; quitá --json")
+	}
+	ctx := cmd.Context()
 	out := cmd.OutOrStdout()
 	name := args[0]
 
 	if !install.Available() {
-		fmt.Fprintln(out, "pacman no está disponible en este sistema (¿no es Arch/BlackArch Linux?); no se puede instalar.")
-		return nil
+		return install.ErrPacmanUnavailable
 	}
 
 	db, err := openExistingDB(ctx)
 	if err != nil {
 		if errors.Is(err, errCatalogNotSynced) {
-			fmt.Fprintln(out, errCatalogNotSynced)
-			return nil
+			return errCatalogNotSynced
 		}
 		return fmt.Errorf("abrir base de datos: %w", err)
 	}
@@ -54,8 +55,7 @@ func runInstall(cmd *cobra.Command, args []string) error {
 	tool, err := db.GetTool(ctx, name)
 	if err != nil {
 		if errors.Is(err, store.ErrToolNotFound) {
-			fmt.Fprintf(out, "No se encontró la herramienta %q en el catálogo local.\n", name)
-			return nil
+			return err
 		}
 		return fmt.Errorf("obtener herramienta: %w", err)
 	}
@@ -64,7 +64,10 @@ func runInstall(cmd *cobra.Command, args []string) error {
 	fmt.Fprint(out, "¿Instalar vía pacman? [y/N]: ")
 
 	reader := bufio.NewReader(cmd.InOrStdin())
-	response, _ := reader.ReadString('\n')
+	response, readErr := input.ReadLine(cmd.Context(), reader)
+	if readErr != nil {
+		return fmt.Errorf("leer confirmación: %w", readErr)
+	}
 	response = strings.TrimSpace(strings.ToLower(response))
 	if response != "y" && response != "s" && response != "si" && response != "yes" {
 		fmt.Fprintln(out, "Instalación cancelada.")
@@ -72,7 +75,7 @@ func runInstall(cmd *cobra.Command, args []string) error {
 	}
 
 	fmt.Fprintln(out)
-	if err := install.RunInteractive(ctx, tool.Name, cmd.InOrStdin(), out, cmd.ErrOrStderr()); err != nil {
+	if err := install.RunInteractive(ctx, tool.Name, reader, out, cmd.ErrOrStderr()); err != nil {
 		return err
 	}
 

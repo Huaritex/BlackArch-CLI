@@ -6,7 +6,17 @@ import (
 	"io"
 	"log"
 	"strings"
+
+	"github.com/huaritex/blackarch-cli/internal/install"
+	"github.com/huaritex/blackarch-cli/internal/textsafe"
 )
+
+// ParseStats informa cuántas líneas no vacías se leyeron y cuántas se
+// descartaron por mal formadas o con nombre inválido.
+type ParseStats struct {
+	Lines   int
+	Skipped int
+}
 
 // fieldsPerLine es la cantidad de campos separados por "|" que debe tener
 // cada línea del archivo de catálogo:
@@ -18,11 +28,19 @@ const fieldsPerLine = 5
 //
 //	nombre|versión|descripción|categoría|homepage
 //
-// Las líneas mal formadas (campos de más/de menos, nombre vacío) se
+// Las líneas mal formadas (menos de 5 campos, nombre vacío) se
 // loggean y se omiten en lugar de abortar el parseo completo. Parse solo
 // retorna error si falla la lectura de r.
 func Parse(r io.Reader) ([]Tool, error) {
+	tools, _, err := ParseWithStats(r)
+	return tools, err
+}
+
+// ParseWithStats es Parse pero además informa las líneas descartadas, para
+// que el llamador pueda rechazar fuentes parciales o corruptas.
+func ParseWithStats(r io.Reader) ([]Tool, ParseStats, error) {
 	var tools []Tool
+	var stats ParseStats
 
 	scanner := bufio.NewScanner(r)
 	scanner.Buffer(make([]byte, 0, 64*1024), 1024*1024)
@@ -33,8 +51,10 @@ func Parse(r io.Reader) ([]Tool, error) {
 			continue
 		}
 
+		stats.Lines++
 		tool, err := parseLine(line)
 		if err != nil {
+			stats.Skipped++
 			log.Printf("catalog: línea mal formada, se omite: %v", err)
 			continue
 		}
@@ -43,28 +63,38 @@ func Parse(r io.Reader) ([]Tool, error) {
 	}
 
 	if err := scanner.Err(); err != nil {
-		return nil, fmt.Errorf("catalog: leer catálogo: %w", err)
+		return nil, stats, fmt.Errorf("catalog: leer catálogo: %w", err)
 	}
 
-	return tools, nil
+	return tools, stats, nil
 }
 
 func parseLine(line string) (Tool, error) {
 	fields := strings.Split(line, "|")
-	if len(fields) != fieldsPerLine {
+	if len(fields) < fieldsPerLine {
 		return Tool{}, fmt.Errorf("se esperaban %d campos separados por '|', se obtuvieron %d: %q", fieldsPerLine, len(fields), line)
 	}
+	// La descripción es el único campo de texto libre: si contiene "|"
+	// (ej. proxybroker2) sobran campos en el medio. Categoría y homepage
+	// son siempre los dos últimos y nunca llevan "|".
+	last := len(fields)
+	description := strings.Join(fields[2:last-2], "|")
 
-	name := strings.TrimSpace(fields[0])
+	clean := func(v string) string { return strings.TrimSpace(textsafe.Sanitize(v)) }
+
+	name := clean(fields[0])
 	if name == "" {
 		return Tool{}, fmt.Errorf("nombre de herramienta vacío: %q", line)
+	}
+	if err := install.ValidateNames([]string{name}); err != nil {
+		return Tool{}, err
 	}
 
 	return Tool{
 		Name:        name,
-		Version:     strings.TrimSpace(fields[1]),
-		Description: strings.TrimSpace(fields[2]),
-		Category:    strings.TrimSpace(fields[3]),
-		Homepage:    strings.TrimSpace(fields[4]),
+		Version:     clean(fields[1]),
+		Description: clean(description),
+		Category:    clean(fields[last-2]),
+		Homepage:    clean(fields[last-1]),
 	}, nil
 }

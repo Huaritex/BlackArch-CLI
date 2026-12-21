@@ -7,6 +7,8 @@ import (
 	"github.com/charmbracelet/bubbles/key"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+
+	"github.com/huaritex/blackarch-cli/internal/textsafe"
 )
 
 // handleBrowseKey maneja el teclado en el modo de navegación de 3 paneles
@@ -299,12 +301,12 @@ func (m Model) previewPanelView() string {
 	lines := []string{
 		title,
 		"",
-		titleStyle.Render(tool.Name) + favMark,
-		labelStyle.Render("Categoría:") + " " + tool.Category,
-		labelStyle.Render("Versión:") + " " + tool.Version,
-		labelStyle.Render("Fuente:") + " " + truncate(tool.Homepage, max(1, w-4)),
+		titleStyle.Render(textsafe.Sanitize(tool.Name)) + favMark,
+		labelStyle.Render("Categoría:") + " " + textsafe.Sanitize(tool.Category),
+		labelStyle.Render("Versión:") + " " + textsafe.Sanitize(tool.Version),
+		labelStyle.Render("Fuente:") + " " + truncate(textsafe.Sanitize(tool.Homepage), max(1, w-4)),
 		"",
-		descStyle.Render(tool.Description),
+		descStyle.Render(textsafe.Sanitize(tool.Description)),
 	}
 
 	content := lipgloss.JoinVertical(lipgloss.Left, lines...)

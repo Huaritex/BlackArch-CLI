@@ -1,7 +1,6 @@
 package cmd
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -14,8 +13,12 @@ import (
 	"github.com/huaritex/blackarch-cli/internal/docs"
 	"github.com/huaritex/blackarch-cli/internal/render"
 	"github.com/huaritex/blackarch-cli/internal/store"
+	"github.com/huaritex/blackarch-cli/internal/textsafe"
 	"github.com/huaritex/blackarch-cli/internal/translate"
 )
+
+// originCatalog marca las herramientas resueltas desde el catálogo BlackArch.
+const originCatalog = "catálogo BlackArch"
 
 // fallbackRenderWidth se usa cuando stdout no es una TTY (ej. al pipear la
 // salida a otro comando) y term.GetSize no puede determinar el ancho.
@@ -25,6 +28,9 @@ var (
 	showLang        string
 	showNoTranslate bool
 	showRaw         bool
+	showAllowExec   bool
+	showOffline     bool
+	showMetaOnly    bool
 )
 
 // aiWarningStyle resalta docs.AIGeneratedWarning como un aviso imposible de
@@ -44,7 +50,12 @@ var showCmd = &cobra.Command{
 		"se traduce automáticamente vía OpenRouter (requiere la variable de\n" +
 		"entorno OPENROUTER_API_KEY); las traducciones se cachean para no\n" +
 		"retraducir el mismo contenido. Con --no-translate se muestra el\n" +
-		"original, y con --raw se imprime texto plano apto para pipes.",
+		"original, y con --raw se imprime texto plano apto para pipes.\n\n" +
+		"Por defecto la consulta es pasiva: se lee la man page pero jamás se\n" +
+		"ejecuta la herramienta. --allow-exec habilita `<tool> --help` como\n" +
+		"fuente. Si la herramienta no está en el catálogo BlackArch (ej. nmap,\n" +
+		"que viene de los repos de Arch), se resuelve en solo lectura contra\n" +
+		"pacman/PATH/man indicando el origen.",
 	Example: "  blackarch-cli show sqlmap\n" +
 		"  blackarch-cli show sqlmap --no-translate\n" +
 		"  blackarch-cli show sqlmap --raw | less",
@@ -56,61 +67,109 @@ func init() {
 	showCmd.Flags().StringVar(&showLang, "lang", "es", "idioma destino del manual (código ISO 639-1)")
 	showCmd.Flags().BoolVar(&showNoTranslate, "no-translate", false, "muestra el manual original sin traducir")
 	showCmd.Flags().BoolVar(&showRaw, "raw", false, "muestra texto plano sin renderizar Markdown (útil para pipes)")
+	showCmd.Flags().BoolVar(&showAllowExec, "allow-exec", false, "permite ejecutar `<tool> --help` para obtener documentación (ejecuta el binario local)")
+	showCmd.Flags().BoolVar(&showOffline, "offline", false, "sin red: no consulta README remoto, IA ni traducción")
+	showCmd.Flags().BoolVar(&showMetaOnly, "metadata-only", false, "muestra solo metadatos locales (sin man, help, README ni IA)")
 	rootCmd.AddCommand(showCmd)
 }
 
 func runShow(cmd *cobra.Command, args []string) error {
-	ctx := context.Background()
+	ctx := cmd.Context()
 	out := cmd.OutOrStdout()
 	name := args[0]
 
 	db, err := openExistingDB(ctx)
 	if err != nil {
 		if errors.Is(err, errCatalogNotSynced) {
-			fmt.Fprintln(out, errCatalogNotSynced)
-			return nil
+			return errCatalogNotSynced
 		}
 		return fmt.Errorf("abrir base de datos: %w", err)
 	}
 	defer db.Close()
 
+	opts := docs.Options{AllowExec: showAllowExec, Offline: showOffline, MetadataOnly: showMetaOnly}
+	origin := originCatalog
+
 	tool, err := db.GetTool(ctx, name)
-	if err != nil {
-		if errors.Is(err, store.ErrToolNotFound) {
-			fmt.Fprintf(out, "No se encontró la herramienta %q en el catálogo local.\n", name)
-			return nil
+	var doc docs.DocResult
+	var warnings []string
+	switch {
+	case err == nil:
+		doc, err = docs.ResolveWithOptions(ctx, db, tool, opts)
+	case errors.Is(err, store.ErrToolNotFound):
+		// No está en el catálogo BlackArch: resolver en solo lectura contra
+		// el estado local (pacman -Qi/-Si, PATH, man).
+		var local docs.LocalDoc
+		local, err = docs.NewResolver(nil, opts).ResolveLocal(ctx, name)
+		if errors.Is(err, docs.ErrUnknownTool) {
+			note := ""
+			if errors.Is(err, docs.ErrPacmanUnavailable) {
+				note = " (pacman no disponible: no se pudo comprobar los repos de Arch)"
+			}
+			return fmt.Errorf("%q no está en el catálogo BlackArch ni en el estado local (pacman, PATH, man)%s; probá \"blackarch-cli search %s\" o \"blackarch-cli update\": %w", name, note, name, err)
 		}
+		if err == nil {
+			warnings = append(warnings, local.Warnings...)
+		}
+		tool, doc, origin = local.Tool, local.Doc, local.Origin
+	default:
 		return fmt.Errorf("obtener herramienta: %w", err)
 	}
-
-	doc, err := docs.Resolve(ctx, db, tool)
 	if err != nil {
 		return fmt.Errorf("resolver documentación de %q: %w", name, err)
+	}
+
+	warnings = append(warnings, doc.Warnings...)
+	if !jsonOutput {
+		for _, w := range warnings {
+			fmt.Fprintln(cmd.ErrOrStderr(), "Aviso:", textsafe.Sanitize(w))
+		}
 	}
 
 	// El aviso de documentación generada por IA se muestra siempre que
 	// aplique, sin importar --raw, --no-translate ni --lang: ningún flag
 	// puede desactivarlo.
-	if doc.Source == docs.SourceAIGenerated {
+	if !jsonOutput && doc.Source == docs.SourceAIGenerated {
 		fmt.Fprintln(out, aiWarningStyle.Render(docs.AIGeneratedWarning))
 		fmt.Fprintln(out)
 	}
 
 	content := doc.Content
 	translated := false
+	translateErr := ""
 
-	if !showNoTranslate && doc.Source != docs.SourceAIGenerated && doc.Language != showLang {
+	if !showNoTranslate && !showOffline && doc.Source != docs.SourceAIGenerated && doc.Language != showLang {
 		translate.Configure(db)
 		translatedText, err := translate.Translate(ctx, doc.Content, showLang)
 		if err != nil {
-			fmt.Fprintf(cmd.ErrOrStderr(), "Aviso: no se pudo traducir el manual (%v); mostrando el original.\n", err)
+			translateErr = textsafe.Sanitize(err.Error())
+			fmt.Fprintf(cmd.ErrOrStderr(), "Aviso: no se pudo traducir el manual (%v); mostrando el original.\n", translateErr)
 		} else {
 			content = translatedText
 			translated = true
 		}
 	}
 
-	fmt.Fprintln(out, showHeader(tool, doc.Source, translated))
+	// La traducción (API/cache) también es texto externo: sanear antes de
+	// cualquier salida (JSON, --raw o glamour).
+	content = textsafe.Sanitize(content)
+
+	if jsonOutput {
+		warning := ""
+		if doc.Source == docs.SourceAIGenerated {
+			warning = docs.AIGeneratedWarning
+		}
+		payload := map[string]any{"tool": tool, "source": doc.Source, "origin": origin, "content": content, "translated": translated, "warning": warning}
+		if translateErr != "" {
+			payload["translate_error"] = translateErr
+		}
+		if len(warnings) > 0 {
+			payload["warnings"] = warnings
+		}
+		return writeJSON(cmd, payload)
+	}
+
+	fmt.Fprintln(out, showHeader(tool, doc.Source, origin, translated))
 
 	if showRaw {
 		fmt.Fprintln(out, content)
@@ -138,19 +197,21 @@ func terminalWidth(out io.Writer) int {
 	return fallbackRenderWidth
 }
 
-func showHeader(tool store.Tool, source string, translated bool) string {
-	labelStyle := lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("#7D56F4")).Width(12)
-	titleStyle := lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("#04B575"))
+func showHeader(tool store.Tool, source, origin string, translated bool) string {
+	labelStyle := lipgloss.NewStyle().Bold(true).Foreground(cliPalette.Accent).Width(12)
+	titleStyle := lipgloss.NewStyle().Bold(true).Foreground(cliPalette.Good)
 
 	translatedLabel := "No"
 	if translated {
 		translatedLabel = "Sí"
 	}
 
+	tool.Name, tool.Category, tool.Version = textsafe.Sanitize(tool.Name), textsafe.Sanitize(tool.Category), textsafe.Sanitize(tool.Version)
 	lines := []string{
 		titleStyle.Render(tool.Name),
 		fmt.Sprintf("%s %s", labelStyle.Render("Categoría:"), tool.Category),
 		fmt.Sprintf("%s %s", labelStyle.Render("Versión:"), tool.Version),
+		fmt.Sprintf("%s %s", labelStyle.Render("Origen:"), origin),
 		fmt.Sprintf("%s %s", labelStyle.Render("Fuente:"), source),
 		fmt.Sprintf("%s %s", labelStyle.Render("Traducido:"), translatedLabel),
 	}

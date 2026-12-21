@@ -2,7 +2,6 @@ package tui
 
 import (
 	"github.com/huaritex/blackarch-cli/internal/assist"
-	"github.com/huaritex/blackarch-cli/internal/install"
 	"github.com/huaritex/blackarch-cli/internal/playbook"
 	"github.com/huaritex/blackarch-cli/internal/store"
 )
@@ -48,17 +47,6 @@ type searchHistoryLoadedMsg struct {
 	err     error
 }
 
-// installStartedMsg llega apenas arranca el subproceso de instalación; trae
-// el canal por el que se reciben las líneas de progreso (ver
-// waitForInstallEvent en commands.go).
-type installStartedMsg struct {
-	events chan install.Event
-}
-
-// installLineMsg es una línea de output (stdout/stderr combinados) del
-// subproceso de instalación.
-type installLineMsg string
-
 // installDoneMsg llega cuando el subproceso de instalación termina, con o
 // sin error.
 type installDoneMsg struct {
@@ -69,6 +57,8 @@ type installDoneMsg struct {
 // natural (ver assist.Recommend), con las recomendaciones y si vinieron
 // rankeadas por IA o degradadas a candidatos por búsqueda FTS5.
 type askResultMsg struct {
+	request uint64
+	source  string
 	results []assist.Recommendation
 	fromAI  bool
 	err     error

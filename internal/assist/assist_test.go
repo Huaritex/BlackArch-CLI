@@ -222,3 +222,20 @@ func TestExtractKeywords_FiltersStopwordsAndKeepsDigits(t *testing.T) {
 		}
 	}
 }
+
+func TestRecommend_AbstainsAfterSynonymMatch(t *testing.T) {
+	db := openTestDB(t)
+	seedTools(t, db, []store.Tool{{Name: "sample-tool", Description: "Network scanner", Category: "scanner"}})
+	called := false
+	r := &Recommender{
+		DB: db,
+		Chat: func(_ context.Context, _, _ string) (string, error) {
+			called = true
+			return "[]", nil
+		},
+	}
+	results, fromAI, err := r.Recommend(context.Background(), "Necesito un escáner")
+	if err != nil || !called || !fromAI || len(results) != 0 {
+		t.Fatalf("Recommend() = %v, %v, %v; chat invocado: %v", results, fromAI, err, called)
+	}
+}

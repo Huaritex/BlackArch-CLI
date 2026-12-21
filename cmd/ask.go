@@ -1,7 +1,6 @@
 package cmd
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"strings"
@@ -9,6 +8,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/huaritex/blackarch-cli/internal/assist"
+	"github.com/huaritex/blackarch-cli/internal/translate"
 )
 
 // askReasonMaxLen trunca el motivo mostrado por herramienta en la tabla de
@@ -22,43 +22,92 @@ var askCmd = &cobra.Command{
 	Long: "Describí en lenguaje natural qué querés hacer y la CLI sugiere\n" +
 		"herramientas del catálogo local relevantes. Primero acota candidatas\n" +
 		"reales por búsqueda de texto completo (FTS5) y recién sobre esa\n" +
-		"lista le pide a un modelo (vía OpenRouter) que elija y justifique:\n" +
+		"lista le pide a un modelo que elija y justifique:\n" +
 		"el modelo nunca puede sugerir una herramienta que no esté en el\n" +
 		"catálogo local. Sin OPENROUTER_API_KEY configurada (o si la llamada\n" +
 		"falla), igual muestra los mejores candidatos por búsqueda, sin\n" +
 		"ranking ni motivo de IA.\n\n" +
 		"No hace falta entrecomillar la consulta.",
-	Example: "  blackarch-cli ask necesito capturar un handshake wpa2\n" +
-		"  blackarch-cli ask quiero hacer sql injection en una app web",
+	Example: "  blackarch-cli ask documentación de nmap\n" +
+		"  blackarch-cli ask documentación de Wireshark --provider claude",
 	Args: cobra.MinimumNArgs(1),
 	RunE: runAsk,
 }
 
 func init() {
+	addProviderFlag(askCmd)
+	addLocalAssistFlags(askCmd)
 	rootCmd.AddCommand(askCmd)
 }
 
 func runAsk(cmd *cobra.Command, args []string) error {
-	ctx := context.Background()
+	options := localAssistByCommand[cmd]
+	local := options != nil && (options.offline || options.hybrid || options.personalize)
+	var provider string
+	if local {
+		if cmd.Flags().Changed("provider") {
+			return fmt.Errorf("--provider es incompatible con el modo local")
+		}
+		if !validSimilarity(options.minSimilarity) {
+			return fmt.Errorf("--min-similarity debe estar entre -1 y 1")
+		}
+	} else {
+		var err error
+		provider, err = selectedProvider(cmd)
+		if err != nil {
+			return err
+		}
+	}
+	ctx := cmd.Context()
 	out := cmd.OutOrStdout()
 	query := strings.Join(args, " ")
 
 	db, err := openExistingDB(ctx)
 	if err != nil {
 		if errors.Is(err, errCatalogNotSynced) {
-			fmt.Fprintln(out, errCatalogNotSynced)
-			return nil
+			return errCatalogNotSynced
 		}
 		return fmt.Errorf("abrir base de datos: %w", err)
 	}
 	defer db.Close()
 
-	recs, fromAI, err := assist.Recommend(ctx, db, query)
+	var recs []assist.Recommendation
+	var fromAI bool
+	mode, warning := "", ""
+	if local {
+		recs, mode, warning, err = options.recommend(ctx, db, query)
+	} else {
+		translator := translate.New(db)
+		translator.Provider = provider
+		recommender := assist.Recommender{DB: db, Chat: translator.Chat}
+		recs, fromAI, err = recommender.Recommend(ctx, query)
+	}
 	if err != nil {
 		return fmt.Errorf("resolver recomendaciones: %w", err)
 	}
 
+	if jsonOutput {
+		if fromAI {
+			warning = assist.Warning
+		}
+		if recs == nil {
+			recs = []assist.Recommendation{}
+		}
+		result := map[string]any{"recommendations": recs, "from_ai": fromAI, "warning": warning}
+		if local {
+			result["mode"] = mode
+		}
+		return writeJSON(cmd, result)
+	}
+
+	if warning != "" {
+		fmt.Fprintln(cmd.ErrOrStderr(), warning)
+	}
 	if len(recs) == 0 {
+		if fromAI {
+			fmt.Fprintln(out, "El modelo no encontró una recomendación apropiada entre las herramientas candidatas.")
+			return nil
+		}
 		fmt.Fprintln(out, "No encontré herramientas del catálogo local relacionadas con esa consulta.")
 		fmt.Fprintln(out, "Probá con otras palabras, o \"blackarch-cli search <término>\" para una búsqueda más amplia.")
 		return nil
@@ -66,8 +115,10 @@ func runAsk(cmd *cobra.Command, args []string) error {
 
 	if fromAI {
 		fmt.Fprintln(out, aiWarningStyle.Render(assist.Warning))
+	} else if local {
+		fmt.Fprintf(out, "Recuperación local (%s).\n", mode)
 	} else {
-		fmt.Fprintln(out, "Coincidencias por búsqueda de texto (sin ranking por IA); configurá OPENROUTER_API_KEY para sugerencias justificadas.")
+		fmt.Fprintln(out, "Coincidencias por búsqueda de texto (sin ranking por IA); configurá BLACKARCH_AI_PROVIDER o OPENROUTER_API_KEY para sugerencias justificadas.")
 	}
 	fmt.Fprintln(out)
 

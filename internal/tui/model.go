@@ -9,7 +9,6 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/huaritex/blackarch-cli/internal/assist"
-	"github.com/huaritex/blackarch-cli/internal/install"
 	"github.com/huaritex/blackarch-cli/internal/playbook"
 	"github.com/huaritex/blackarch-cli/internal/store"
 	"github.com/huaritex/blackarch-cli/internal/translate"
@@ -87,26 +86,28 @@ type Model struct {
 	detailWarning string
 	docErr        error
 
-	installTarget   string
-	installTargets  []string
-	installPassword textinput.Model
+	installTarget  string
+	installTargets []string
 
 	installRunning  bool
 	installDone     bool
 	installOutput   []string
 	installViewport viewport.Model
 	installErr      error
-	installEvents   chan install.Event
 
 	searchHistory []string
 
-	askInput   textinput.Model
-	askQuery   string
-	loadingAsk bool
-	askResults []assist.Recommendation
-	askFromAI  bool
-	askIdx     int
-	askErr     error
+	askInput    textinput.Model
+	askQuery    string
+	loadingAsk  bool
+	askResults  []assist.Recommendation
+	askCancel   context.CancelFunc
+	askRequest  uint64
+	askFromAI   bool
+	askSource   string
+	localAssist func(context.Context, string) ([]assist.Recommendation, string, error)
+	askIdx      int
+	askErr      error
 
 	playbooks    []playbook.Playbook
 	playbookIdx  int
@@ -133,12 +134,6 @@ func New(db *store.DB) Model {
 	ti.Placeholder = "escribí para filtrar..."
 	ti.CharLimit = 200
 
-	pi := textinput.New()
-	pi.Prompt = "Contraseña sudo: "
-	pi.EchoMode = textinput.EchoPassword
-	pi.EchoCharacter = '•'
-	pi.CharLimit = 200
-
 	ai := textinput.New()
 	ai.Prompt = "❯ "
 	ai.Placeholder = "ej: capturar un handshake wpa2"
@@ -149,7 +144,6 @@ func New(db *store.DB) Model {
 		db:              db,
 		favorites:       map[string]bool{},
 		searchInput:     ti,
-		installPassword: pi,
 		askInput:        ai,
 		spinner:         spinner.New(spinner.WithSpinner(spinner.Dot)),
 		detailBody:      viewport.New(0, 0),
@@ -282,4 +276,11 @@ func (m Model) panelHeight() int {
 
 func (m Model) detailSize() (width, height int) {
 	return max(20, m.width-2), max(5, m.height-9)
+}
+
+// WithLocalAssist configures the optional local recommendation path.
+func (m Model) WithLocalAssist(ctx context.Context, recommend func(context.Context, string) ([]assist.Recommendation, string, error)) Model {
+	m.ctx = ctx
+	m.localAssist = recommend
+	return m
 }

@@ -45,13 +45,12 @@ Reglas estrictas:
 - Traducí el resto del texto manteniendo el formato Markdown original.
 - Devolvé únicamente el texto traducido, sin comentarios adicionales.`
 
-// Translator agrupa las dependencias necesarias para traducir texto vía
-// OpenRouter con cache en SQLite: la conexión a store para el cache de
-// traducciones, el cliente HTTP y la configuración de modelo/API key.
+// Translator agrupa los proveedores de IA y el cache opcional en SQLite.
+// OpenRouter usa HTTP; claude y codex reciben sus prompts por stdin.
 // Los campos son injectables para poder testear sin red ni base real.
 type Translator struct {
 	// DB es donde se consulta y guarda el cache de traducciones
-	// (tabla docs_cache). Requerido.
+	// (tabla docs_cache). Con nil se omite la persistencia.
 	DB *store.DB
 	// HTTPClient se usa para llamar a la API de OpenRouter. Por defecto
 	// http.DefaultClient.
@@ -66,10 +65,15 @@ type Translator struct {
 	// Sleep se usa para esperar entre reintentos. Por defecto time.Sleep;
 	// inyectable en tests para no esperar tiempo real.
 	Sleep func(time.Duration)
+	// Provider selects openrouter (default), claude, codex or auto.
+	// If empty, BLACKARCH_AI_PROVIDER is used.
+	Provider string
+	// Timeout bounds the entire provider request; defaults to two minutes.
+	Timeout time.Duration
 }
 
-// New crea un Translator listo para usar contra la API real de OpenRouter,
-// usando db como cache de traducciones.
+// New crea un Translator con el proveedor seleccionado por
+// BLACKARCH_AI_PROVIDER y db como cache opcional de traducciones.
 func New(db *store.DB) *Translator {
 	return &Translator{DB: db}
 }
@@ -99,45 +103,46 @@ func Translate(ctx context.Context, text, targetLang string) (string, error) {
 // la API de OpenRouter y guardando el resultado en cache en caso contrario.
 func (t *Translator) Translate(ctx context.Context, text, targetLang string) (string, error) {
 	hash := contentHash(text)
-
-	if cached, ok, err := t.DB.GetCachedTranslation(ctx, hash, targetLang); err != nil {
-		return "", fmt.Errorf("translate: consultar cache: %w", err)
-	} else if ok {
-		return cached, nil
+	if t.DB != nil {
+		if cached, ok, err := t.DB.GetCachedTranslation(ctx, hash, targetLang); err != nil {
+			return "", fmt.Errorf("translate: consultar cache: %w", err)
+		} else if ok {
+			return cached, nil
+		}
 	}
-
-	apiKey := t.APIKey
-	if apiKey == "" {
-		apiKey = os.Getenv("OPENROUTER_API_KEY")
-	}
-	if apiKey == "" {
-		return "", ErrMissingAPIKey
-	}
-
-	translated, err := t.callAPI(ctx, apiKey, text, targetLang)
+	translated, err := t.Chat(ctx, fmt.Sprintf(systemPromptTemplate, targetLang), text)
 	if err != nil {
 		return "", err
 	}
-
-	if err := t.DB.SaveCachedTranslation(ctx, store.CachedTranslation{
-		ContentHash:    hash,
-		OriginalText:   text,
-		TranslatedText: translated,
-		Lang:           targetLang,
-	}); err != nil {
-		return "", fmt.Errorf("translate: guardar en cache: %w", err)
+	if t.DB != nil {
+		if err := t.DB.SaveCachedTranslation(ctx, store.CachedTranslation{
+			ContentHash: hash, OriginalText: text, TranslatedText: translated, Lang: targetLang,
+		}); err != nil {
+			return "", fmt.Errorf("translate: guardar en cache: %w", err)
+		}
 	}
-
 	return translated, nil
 }
 
-// Chat envía un par de mensajes (system + user) a la API de chat completions
-// de OpenRouter y devuelve la respuesta del modelo tal cual, sin cachear ni
-// interpretar el contenido: a diferencia de Translate y GenerateDoc, quien
-// llama a Chat decide qué prompt mandar y cómo parsear la respuesta. Es el
-// transporte genérico que reutiliza internal/assist para pedir
-// recomendaciones de herramientas del catálogo.
+// Chat sends a request to the selected provider. Prompts are data: answers are
+// never interpreted as commands or executed by BlackArch CLI.
 func (t *Translator) Chat(ctx context.Context, systemPrompt, userPrompt string) (string, error) {
+	if len(systemPrompt)+len(userPrompt) > maxProviderBytes {
+		return "", fmt.Errorf("translate: prompt supera el límite de %d bytes", maxProviderBytes)
+	}
+	timeout := t.Timeout
+	if timeout <= 0 {
+		timeout = 2 * time.Minute
+	}
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	provider, err := t.resolveProvider()
+	if err != nil {
+		return "", err
+	}
+	if provider == "claude" || provider == "codex" {
+		return callCLI(ctx, provider, systemPrompt, userPrompt)
+	}
 	apiKey := t.APIKey
 	if apiKey == "" {
 		apiKey = os.Getenv("OPENROUTER_API_KEY")
@@ -145,12 +150,9 @@ func (t *Translator) Chat(ctx context.Context, systemPrompt, userPrompt string) 
 	if apiKey == "" {
 		return "", ErrMissingAPIKey
 	}
-
-	messages := []chatMessage{
-		{Role: "system", Content: systemPrompt},
-		{Role: "user", Content: userPrompt},
-	}
-	return t.callChat(ctx, apiKey, t.resolveModel(), messages)
+	return t.callChat(ctx, apiKey, t.resolveModel(), []chatMessage{
+		{Role: "system", Content: systemPrompt}, {Role: "user", Content: userPrompt},
+	})
 }
 
 func contentHash(text string) string {
@@ -175,16 +177,6 @@ type chatResponse struct {
 	Error *struct {
 		Message string `json:"message"`
 	} `json:"error"`
-}
-
-// callAPI llama a la API de chat completions de OpenRouter para traducir
-// text a targetLang.
-func (t *Translator) callAPI(ctx context.Context, apiKey, text, targetLang string) (string, error) {
-	messages := []chatMessage{
-		{Role: "system", Content: fmt.Sprintf(systemPromptTemplate, targetLang)},
-		{Role: "user", Content: text},
-	}
-	return t.callChat(ctx, apiKey, t.resolveModel(), messages)
 }
 
 // resolveModel determina el modelo a usar: el del Translator, si no la
@@ -283,16 +275,20 @@ func (t *Translator) doRequest(ctx context.Context, apiKey string, payload []byt
 	}
 	defer resp.Body.Close()
 
-	body, err := io.ReadAll(resp.Body)
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxProviderBytes+1))
 	if err != nil {
 		return "", true, fmt.Errorf("translate: leer respuesta: %w", err)
 	}
 
+	if len(body) > maxProviderBytes {
+		return "", false, fmt.Errorf("translate: respuesta supera el límite de %d bytes", maxProviderBytes)
+	}
+
 	if resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500 {
-		return "", true, fmt.Errorf("translate: OpenRouter respondió %d: %s", resp.StatusCode, string(body))
+		return "", true, fmt.Errorf("translate: OpenRouter respondió HTTP %d", resp.StatusCode)
 	}
 	if resp.StatusCode != http.StatusOK {
-		return "", false, fmt.Errorf("translate: OpenRouter respondió %d: %s", resp.StatusCode, string(body))
+		return "", false, fmt.Errorf("translate: OpenRouter respondió HTTP %d", resp.StatusCode)
 	}
 
 	var parsed chatResponse
@@ -300,7 +296,7 @@ func (t *Translator) doRequest(ctx context.Context, apiKey string, payload []byt
 		return "", false, fmt.Errorf("translate: decodificar respuesta: %w", err)
 	}
 	if parsed.Error != nil {
-		return "", false, fmt.Errorf("translate: OpenRouter devolvió error: %s", parsed.Error.Message)
+		return "", false, fmt.Errorf("translate: OpenRouter devolvió un error del proveedor")
 	}
 	if len(parsed.Choices) == 0 {
 		return "", false, fmt.Errorf("translate: OpenRouter no devolvió ninguna respuesta")

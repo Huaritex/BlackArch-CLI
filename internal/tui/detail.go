@@ -9,6 +9,7 @@ import (
 
 	"github.com/huaritex/blackarch-cli/internal/docs"
 	"github.com/huaritex/blackarch-cli/internal/store"
+	"github.com/huaritex/blackarch-cli/internal/textsafe"
 )
 
 // handleDetailKey maneja el teclado en la vista de detalle full-screen: 'f'
@@ -112,9 +113,9 @@ func detailHeader(tool store.Tool, source string, translated bool) string {
 	}
 
 	lines := []string{
-		titleStyle.Render(tool.Name),
-		fmt.Sprintf("%s %s", labelStyle.Render("Categoría:"), tool.Category),
-		fmt.Sprintf("%s %s", labelStyle.Render("Versión:"), tool.Version),
+		titleStyle.Render(textsafe.Sanitize(tool.Name)),
+		fmt.Sprintf("%s %s", labelStyle.Render("Categoría:"), textsafe.Sanitize(tool.Category)),
+		fmt.Sprintf("%s %s", labelStyle.Render("Versión:"), textsafe.Sanitize(tool.Version)),
 		fmt.Sprintf("%s %s", labelStyle.Render("Fuente:"), source),
 		fmt.Sprintf("%s %s", labelStyle.Render("Traducido:"), translatedLabel),
 	}

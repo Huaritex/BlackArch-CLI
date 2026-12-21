@@ -1,11 +1,11 @@
 package cmd
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"strconv"
 
+	"github.com/huaritex/blackarch-cli/internal/store"
 	"github.com/spf13/cobra"
 )
 
@@ -13,9 +13,10 @@ var categoriesCmd = &cobra.Command{
 	Use:   "categories",
 	Short: "Lista todas las categorías del catálogo con su cantidad de herramientas",
 	Long: "Muestra una tabla con todas las categorías del catálogo local de\n" +
-		"BlackArch (webapp, forensic, cracker, etc.) y cuántas herramientas\n" +
+		"BlackArch (blackarch-webapp, blackarch-forensic, blackarch-cracker, etc.) y cuántas herramientas\n" +
 		"contiene cada una. Útil como punto de partida antes de buscar o\n" +
-		"filtrar con \"blackarch-cli search --category\".",
+		"filtrar con \"blackarch-cli search --category\"; el prefijo blackarch-\n" +
+		"es opcional al filtrar.",
 	Example: "  blackarch-cli categories",
 	Args:    cobra.NoArgs,
 	RunE:    runCategories,
@@ -26,14 +27,13 @@ func init() {
 }
 
 func runCategories(cmd *cobra.Command, args []string) error {
-	ctx := context.Background()
+	ctx := cmd.Context()
 	out := cmd.OutOrStdout()
 
 	db, err := openExistingDB(ctx)
 	if err != nil {
 		if errors.Is(err, errCatalogNotSynced) {
-			fmt.Fprintln(out, errCatalogNotSynced)
-			return nil
+			return errCatalogNotSynced
 		}
 		return fmt.Errorf("abrir base de datos: %w", err)
 	}
@@ -42,6 +42,13 @@ func runCategories(cmd *cobra.Command, args []string) error {
 	categories, err := db.ListCategories(ctx)
 	if err != nil {
 		return fmt.Errorf("listar categorías: %w", err)
+	}
+
+	if jsonOutput {
+		if categories == nil {
+			categories = []store.Category{}
+		}
+		return writeJSON(cmd, categories)
 	}
 
 	if len(categories) == 0 {

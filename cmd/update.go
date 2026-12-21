@@ -1,7 +1,6 @@
 package cmd
 
 import (
-	"context"
 	"fmt"
 	"io"
 	"strings"
@@ -9,6 +8,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/huaritex/blackarch-cli/internal/capabilities"
 	"github.com/huaritex/blackarch-cli/internal/catalog"
 )
 
@@ -18,28 +18,50 @@ var updateCmd = &cobra.Command{
 	Long: "Descarga el catálogo de herramientas de BlackArch y lo guarda en una\n" +
 		"base SQLite local, que es la que usan el resto de los comandos. Es el\n" +
 		"primer comando a correr tras instalar la CLI, y conviene repetirlo\n" +
-		"cada tanto para mantener el catálogo al día. Si no hay conexión, se\n" +
-		"usa el snapshot offline embebido en el binario.",
+		"cada tanto para mantener el catálogo al día. La sincronización\n" +
+		"requiere conexión; las consultas posteriores funcionan offline.",
 	Example: "  blackarch-cli update",
 	Args:    cobra.NoArgs,
 	RunE:    runUpdate,
 }
 
 func init() {
+	updateCmd.Flags().Bool("starter", false, "carga el catálogo inicial sin red en una base vacía")
 	rootCmd.AddCommand(updateCmd)
 }
 
-func runUpdate(cmd *cobra.Command, args []string) error {
-	ctx := context.Background()
+func runUpdate(cmd *cobra.Command, args []string) (err error) {
+	ctx := cmd.Context()
 	out := cmd.OutOrStdout()
 
 	db, err := openOrCreateDB(ctx)
 	if err != nil {
 		return fmt.Errorf("abrir base de datos: %w", err)
 	}
-	defer db.Close()
+	defer closeDB(db, &err)
 
-	stopSpinner := startSpinner(out, "Sincronizando catálogo de BlackArch...")
+	starter, _ := cmd.Flags().GetBool("starter")
+	if starter {
+		tools := catalog.Starter()
+		if err := db.SeedCatalog(ctx, tools); err != nil {
+			return err
+		}
+		if jsonOutput {
+			return writeJSON(cmd, map[string]any{"source": "starter", "tool_count": len(tools)})
+		}
+		_, err := fmt.Fprintf(out, "Catálogo inicial offline cargado con %d herramientas. Usá update para sincronizar el catálogo completo.\n", len(tools))
+		return err
+	}
+
+	cards, err := capabilities.Load()
+	if err != nil {
+		return fmt.Errorf("cargar fichas de capacidades: %w", err)
+	}
+
+	stopSpinner := func() {}
+	if !jsonOutput {
+		stopSpinner = startSpinner(out, "Sincronizando catálogo de BlackArch...")
+	}
 	result, syncErr := catalog.Sync(ctx, db)
 	stopSpinner()
 
@@ -47,7 +69,28 @@ func runUpdate(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("sincronizar catálogo: %w", syncErr)
 	}
 
+	if result.Skipped > 0 {
+		fmt.Fprintf(cmd.ErrOrStderr(), "Aviso: %d líneas de la fuente se descartaron por mal formadas.\n", result.Skipped)
+	}
+	tools, err := db.ListTools(ctx)
+	if err != nil {
+		return fmt.Errorf("consultar versiones de fichas después de sincronizar: %w", err)
+	}
+	stale := capabilities.StaleCards(tools, cards)
+	if jsonOutput {
+		return writeJSON(cmd, struct {
+			catalog.SyncResult
+			StaleCards []capabilities.Revision `json:"stale_cards"`
+		}{result, stale})
+	}
+	if len(stale) > 0 {
+		fmt.Fprintf(cmd.ErrOrStderr(), "Aviso: %d fichas requieren revisión. Consultá blackarch-cli capabilities --stale.\n", len(stale))
+	}
+
 	fmt.Fprintf(out, "%d herramientas sincronizadas en %d categorías.\n", result.ToolCount, result.CategoryCount)
+	if result.Uncategorized > 0 {
+		fmt.Fprintf(cmd.ErrOrStderr(), "Aviso: %d herramientas vienen sin categoría en la fuente.\n", result.Uncategorized)
+	}
 	return nil
 }
 

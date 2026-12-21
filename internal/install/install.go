@@ -1,144 +1,147 @@
-// Package install resuelve la instalación de herramientas del catálogo vía
-// pacman, el gestor de paquetes de Arch/BlackArch Linux.
+// Package install provides package-manager operations without a shell.
 package install
 
 import (
-	"bufio"
 	"context"
 	"errors"
 	"fmt"
 	"io"
 	"os/exec"
+	"regexp"
+	"sort"
 	"strings"
 )
 
-// ErrPacmanUnavailable se retorna (o se refleja en Event.Err) cuando el
-// sistema no tiene pacman o sudo disponibles, típicamente porque no es una
-// instalación de Arch/BlackArch Linux.
-var ErrPacmanUnavailable = errors.New("pacman no está disponible en este sistema (¿no es Arch/BlackArch Linux?)")
+var ErrPacmanUnavailable = errors.New("pacman o sudo no está disponible en este sistema (se requiere Arch/BlackArch Linux para instalar)")
 
-// Available reporta si el sistema tiene lo necesario para instalar
-// herramientas: pacman y sudo en el PATH.
-func Available() bool {
+// PackageManager separates the local package database from catalog sources.
+// Installed is read-only and does not require elevation.
+type PackageManager interface {
+	Available() bool
+	Installed(context.Context) ([]string, error)
+	Install(context.Context, []string, io.Reader, io.Writer, io.Writer) error
+}
+
+// Pacman implements the BlackArch package manager.
+type Pacman struct{}
+
+var _ PackageManager = Pacman{}
+var packageName = regexp.MustCompile(`^[a-zA-Z0-9_+][a-zA-Z0-9@._+\-]*$`)
+
+// ValidateNames rejects options, repository selectors, paths and shell syntax.
+func ValidateNames(names []string) error {
+	for _, name := range names {
+		if len(name) > 255 || !packageName.MatchString(name) {
+			return fmt.Errorf("nombre de paquete inválido: %q", name)
+		}
+	}
+	return nil
+}
+
+func (Pacman) Available() bool {
 	_, errPacman := exec.LookPath("pacman")
 	_, errSudo := exec.LookPath("sudo")
 	return errPacman == nil && errSudo == nil
 }
 
-// RunInteractive instala toolName vía `sudo pacman -S --noconfirm <tool>`,
-// conectando stdin/stdout/stderr directamente al proceso. Pensado para uso
-// desde la CLI no interactiva (no Bubble Tea): sudo puede pedir la
-// contraseña por la terminal real y el output se ve en vivo, sin buffer.
-func RunInteractive(ctx context.Context, toolName string, stdin io.Reader, stdout, stderr io.Writer) error {
-	return runPacmanInteractive(ctx, []string{toolName}, stdin, stdout, stderr)
-}
+func Available() bool { return (Pacman{}).Available() }
 
-// RunInteractiveMulti instala toolNames vía
-// `sudo pacman -S --noconfirm <tool1> <tool2> ...` en una sola invocación de
-// pacman. Es la variante en lote de RunInteractive, usada por
-// `playbooks --install` para instalar todas las herramientas de un playbook
-// con una sola confirmación de sudo en lugar de una por herramienta.
-func RunInteractiveMulti(ctx context.Context, toolNames []string, stdin io.Reader, stdout, stderr io.Writer) error {
-	return runPacmanInteractive(ctx, toolNames, stdin, stdout, stderr)
-}
-
-func runPacmanInteractive(ctx context.Context, toolNames []string, stdin io.Reader, stdout, stderr io.Writer) error {
-	if !Available() {
-		return ErrPacmanUnavailable
+func (Pacman) Installed(ctx context.Context) ([]string, error) {
+	if _, err := exec.LookPath("pacman"); err != nil {
+		return nil, ErrPacmanUnavailable
 	}
-	if len(toolNames) == 0 {
+	out, err := exec.CommandContext(ctx, "pacman", "-Qq").Output()
+	if err != nil {
+		return nil, fmt.Errorf("consultar paquetes instalados: %w", err)
+	}
+	names := strings.Fields(string(out))
+	if err := ValidateNames(names); err != nil {
+		return nil, err
+	}
+	sort.Strings(names)
+	if names == nil {
+		names = []string{}
+	}
+	return names, nil
+}
+
+// InstalledVersions queries names and versions without running package binaries.
+func (Pacman) InstalledVersions(ctx context.Context) (map[string]string, error) {
+	if _, err := exec.LookPath("pacman"); err != nil {
+		return nil, ErrPacmanUnavailable
+	}
+	out, err := exec.CommandContext(ctx, "pacman", "-Q").Output()
+	if err != nil {
+		return nil, fmt.Errorf("consultar versiones instaladas: %w", err)
+	}
+	versions := make(map[string]string)
+	for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+		if line == "" {
+			continue
+		}
+		fields := strings.Fields(line)
+		if len(fields) != 2 || !packageName.MatchString(fields[0]) {
+			return nil, errors.New("respuesta inesperada de pacman -Q")
+		}
+		versions[fields[0]] = fields[1]
+	}
+	return versions, nil
+}
+
+// InstallCommand constructs an interactive process. The caller owns its I/O.
+// No confirmation is bypassed: both sudo and pacman retain their prompts.
+func (p Pacman) InstallCommand(ctx context.Context, names []string) (*exec.Cmd, error) {
+	if len(names) == 0 {
+		return nil, errors.New("no se indicaron paquetes para instalar")
+	}
+	if err := ValidateNames(names); err != nil {
+		return nil, err
+	}
+	if !p.Available() {
+		return nil, ErrPacmanUnavailable
+	}
+	args := append([]string{"pacman", "-S", "--"}, names...)
+	return exec.CommandContext(ctx, "sudo", args...), nil
+}
+
+func (p Pacman) Install(ctx context.Context, names []string, stdin io.Reader, stdout, stderr io.Writer) error {
+	if len(names) == 0 {
 		return nil
 	}
-
-	args := append([]string{"pacman", "-S", "--noconfirm"}, toolNames...)
-	cmd := exec.CommandContext(ctx, "sudo", args...)
-	cmd.Stdin = stdin
-	cmd.Stdout = stdout
-	cmd.Stderr = stderr
-
+	cmd, err := p.InstallCommand(ctx, names)
+	if err != nil {
+		return err
+	}
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = stdin, stdout, stderr
 	if err := cmd.Run(); err != nil {
-		return fmt.Errorf("instalar %s vía pacman: %w", strings.Join(toolNames, ", "), err)
+		return fmt.Errorf("instalar %s vía pacman: %w", strings.Join(names, ", "), err)
 	}
 	return nil
 }
 
-// Event es una línea de progreso (o el resultado final) emitida por Run.
+func RunInteractive(ctx context.Context, name string, stdin io.Reader, stdout, stderr io.Writer) error {
+	return (Pacman{}).Install(ctx, []string{name}, stdin, stdout, stderr)
+}
+
+func RunInteractiveMulti(ctx context.Context, names []string, stdin io.Reader, stdout, stderr io.Writer) error {
+	return (Pacman{}).Install(ctx, names, stdin, stdout, stderr)
+}
+
+// Event remains for compatibility with progress consumers. New interactive
+// frontends should use InstallCommand and yield their terminal to the process.
 type Event struct {
 	Line string
 	Done bool
 	Err  error
 }
 
-// Run instala toolName vía `sudo -S pacman -S --noconfirm <tool>`,
-// escribiendo password al stdin de sudo para autenticar sin necesitar una
-// terminal real: pensado para correr embebido dentro de un panel de Bubble
-// Tea, que no puede cederle la terminal a un subproceso interactivo sin
-// romper su propio renderizado. Emite un Event por cada línea de
-// stdout/stderr combinados y siempre termina cerrando events tras un Event
-// final con Done=true (y Err si el proceso falló).
-func Run(ctx context.Context, toolName, password string, events chan<- Event) {
-	runPacman(ctx, []string{toolName}, password, events)
-}
-
-// RunMulti instala toolNames vía `sudo -S pacman -S --noconfirm <tool1>
-// <tool2> ...` en una sola invocación de pacman, igual que Run pero para
-// varias herramientas a la vez con una sola contraseña. La usa el modo
-// playbooks de la TUI para instalar todos los pasos de un playbook de una.
-func RunMulti(ctx context.Context, toolNames []string, password string, events chan<- Event) {
-	runPacman(ctx, toolNames, password, events)
-}
-
-// runPacman es la implementación compartida por Run y RunMulti.
-func runPacman(ctx context.Context, toolNames []string, password string, events chan<- Event) {
+// Run no longer accepts sudo passwords through an event panel. A terminal is
+// required so the user can inspect and confirm pacman's transaction.
+func Run(_ context.Context, _, _ string, events chan<- Event) {
 	defer close(events)
+	events <- Event{Done: true, Err: errors.New("la instalación requiere una terminal interactiva; usá RunInteractive")}
+}
 
-	if !Available() {
-		events <- Event{Done: true, Err: ErrPacmanUnavailable}
-		return
-	}
-	if len(toolNames) == 0 {
-		events <- Event{Done: true}
-		return
-	}
-
-	label := strings.Join(toolNames, ", ")
-	args := append([]string{"-S", "-p", "", "pacman", "-S", "--noconfirm"}, toolNames...)
-	cmd := exec.CommandContext(ctx, "sudo", args...)
-
-	stdin, err := cmd.StdinPipe()
-	if err != nil {
-		events <- Event{Done: true, Err: fmt.Errorf("instalar %s: preparar stdin: %w", label, err)}
-		return
-	}
-
-	pr, pw := io.Pipe()
-	cmd.Stdout = pw
-	cmd.Stderr = pw
-
-	if err := cmd.Start(); err != nil {
-		pw.Close()
-		events <- Event{Done: true, Err: fmt.Errorf("instalar %s: iniciar pacman: %w", label, err)}
-		return
-	}
-
-	fmt.Fprintln(stdin, password)
-	stdin.Close()
-
-	scanDone := make(chan struct{})
-	go func() {
-		defer close(scanDone)
-		scanner := bufio.NewScanner(pr)
-		for scanner.Scan() {
-			events <- Event{Line: scanner.Text()}
-		}
-	}()
-
-	waitErr := cmd.Wait()
-	pw.Close()
-	<-scanDone
-
-	if waitErr != nil {
-		waitErr = fmt.Errorf("instalar %s vía pacman: %w", label, waitErr)
-	}
-	events <- Event{Done: true, Err: waitErr}
+func RunMulti(ctx context.Context, _ []string, _ string, events chan<- Event) {
+	Run(ctx, "", "", events)
 }

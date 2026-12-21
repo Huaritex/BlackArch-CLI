@@ -137,5 +137,42 @@
         "note": "Automatizar OSINT contra el objetivo cruzando decenas de fuentes de una sola vez."
       }
     ]
+  },
+  {
+    "slug": "nmap-recon",
+    "name": "Reconocimiento de red con Nmap",
+    "description": "Plantilla ejecutable: descubrimiento de hosts y escaneo TCP de servicios, limitado al alcance autorizado.",
+    "steps": [
+      {
+        "tool": "nmap",
+        "note": "Descubrimiento de hosts sin resolución DNS (nmap -sn -n)."
+      },
+      {
+        "tool": "nmap",
+        "note": "Escaneo TCP connect y detección de servicios sin DNS (nmap -sT -sV -n)."
+      }
+    ]
+  },
+  {
+    "slug": "nmap-discovery",
+    "name": "Descubrimiento de hosts con Nmap",
+    "description": "Plantilla ejecutable: descubre hosts dentro del alcance, sin escaneo de puertos ni resolución DNS.",
+    "steps": [
+      {
+        "tool": "nmap",
+        "note": "Descubrimiento de hosts sin DNS (nmap -sn -n)."
+      }
+    ]
+  },
+  {
+    "slug": "nmap-web",
+    "name": "Puertos web con Nmap",
+    "description": "Plantilla ejecutable: escaneo TCP connect de los puertos 80, 443, 8080 y 8443 dentro del alcance, sin DNS, detección de versiones, scripts ni crawling.",
+    "steps": [
+      {
+        "tool": "nmap",
+        "note": "Consulta únicamente los puertos TCP web fijos, sin seguir redirecciones (nmap -sT -n -p 80,443,8080,8443)."
+      }
+    ]
   }
 ]

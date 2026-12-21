@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -16,7 +17,9 @@ import (
 
 	"github.com/abadojack/whatlanggo"
 
+	"github.com/huaritex/blackarch-cli/internal/install"
 	"github.com/huaritex/blackarch-cli/internal/store"
+	"github.com/huaritex/blackarch-cli/internal/textsafe"
 	"github.com/huaritex/blackarch-cli/internal/translate"
 )
 
@@ -54,22 +57,56 @@ type DocResult struct {
 	Content  string
 	Source   string // "man" | "help" | "readme" | "fallback"
 	Language string // detectado, ej "en", "es"
+	// Warnings son fallos no fatales de fuentes locales que el llamador debe
+	// mostrar (ej. man roto).
+	Warnings []string
 }
 
-// Resolve obtiene la documentación de tool siguiendo, en orden: man page
-// local, `--help` local, README del repo homepage, documentación generada
-// por IA vía OpenRouter (cacheada en db) y, como último recurso, la
-// descripción corta ya guardada en el catálogo.
+// Options controla qué fuentes puede tocar la resolución. El valor cero es
+// el modo seguro por defecto: pasivo (jamás ejecuta la herramienta) y con
+// red permitida (README remoto e IA).
+type Options struct {
+	// AllowExec habilita ejecutar `<tool> --help` como fuente de
+	// documentación. Es opt-in explícito: ejecutar un binario no verificado
+	// para consultar su documentación no es una operación de solo lectura.
+	AllowExec bool
+	// Offline impide cualquier acceso a red: ni README remoto ni IA.
+	Offline bool
+	// MetadataOnly devuelve solo los metadatos locales (descripción del
+	// catálogo o del paquete), sin man, help, README ni IA.
+	MetadataOnly bool
+}
+
+// Resolve obtiene la documentación de tool con el modo pasivo por defecto
+// (ver Options): man page local, README del repo homepage, documentación
+// generada por IA vía OpenRouter (cacheada en db) y, como último recurso, la
+// descripción corta ya guardada en el catálogo. Nunca ejecuta la herramienta.
 func Resolve(ctx context.Context, db *store.DB, tool store.Tool) (DocResult, error) {
+	return ResolveWithOptions(ctx, db, tool, Options{})
+}
+
+// ResolveWithOptions es Resolve con control explícito de fuentes.
+func ResolveWithOptions(ctx context.Context, db *store.DB, tool store.Tool, opts Options) (DocResult, error) {
+	return NewResolver(db, opts).Resolve(ctx, tool)
+}
+
+// NewResolver arma un Resolver con las dependencias reales. db puede ser nil
+// (se omite la documentación generada por IA).
+func NewResolver(db *store.DB, opts Options) *Resolver {
 	r := &Resolver{
 		LookPath:          exec.LookPath,
 		RunCommand:        runCommand,
 		HTTPClient:        http.DefaultClient,
 		RawContentBaseURL: defaultRawGitHub,
 		DB:                db,
-		GenerateDoc:       translate.New(db).GenerateDoc,
+		AllowExec:         opts.AllowExec,
+		Offline:           opts.Offline,
+		MetadataOnly:      opts.MetadataOnly,
 	}
-	return r.Resolve(ctx, tool)
+	if db != nil {
+		r.GenerateDoc = translate.New(db).GenerateDoc
+	}
+	return r
 }
 
 // Resolver agrupa las dependencias externas (lookup de binarios, ejecución
@@ -98,22 +135,53 @@ type Resolver struct {
 	// disponible. Por defecto (vía Resolve) es translate.New(db).GenerateDoc;
 	// inyectable para tests sin red real.
 	GenerateDoc func(ctx context.Context, tool store.Tool) (translate.GeneratedDoc, error)
+
+	// AllowExec habilita `<tool> --help`. Por defecto (false) el Resolver es
+	// pasivo y nunca ejecuta la herramienta consultada.
+	AllowExec bool
+	// Offline omite README remoto e IA.
+	Offline bool
+	// MetadataOnly omite man/help/README/IA y devuelve solo la descripción.
+	MetadataOnly bool
 }
 
 // Resolve implementa la lógica de resolución descrita en el doc de Resolve,
 // usando las dependencias configuradas en r.
 func (r *Resolver) Resolve(ctx context.Context, tool store.Tool) (DocResult, error) {
+	if r.MetadataOnly {
+		return newResult(tool.Description, SourceFallback), nil
+	}
+
+	var warnings []string
+	withWarnings := func(res DocResult) DocResult {
+		res.Warnings = warnings
+		return res
+	}
+
 	if r.isInstalled(tool.Name) {
-		if content, ok := r.tryMan(ctx, tool.Name); ok {
-			return newResult(content, SourceMan), nil
+		content, ok, manErr := r.tryMan(ctx, tool.Name)
+		if err := ctx.Err(); err != nil {
+			return DocResult{}, fmt.Errorf("docs: consulta de man de %q interrumpida: %w", tool.Name, err)
 		}
-		if content, ok := r.tryHelp(ctx, tool.Name); ok {
-			return newResult(content, SourceHelp), nil
+		if manErr != nil {
+			warnings = append(warnings, fmt.Sprintf("man falló: %v", manErr))
+		}
+		if ok {
+			return withWarnings(newResult(content, SourceMan)), nil
+		}
+		if r.AllowExec {
+			if content, ok := r.tryHelp(ctx, tool.Name); ok {
+				return withWarnings(newResult(content, SourceHelp)), nil
+			}
 		}
 	}
 
+	if r.Offline {
+		return withWarnings(newResult(tool.Description, SourceFallback)), nil
+	}
+
 	if content, ok := r.tryReadme(ctx, tool.Homepage); ok {
-		return newResult(content, SourceReadme), nil
+		return withWarnings(newResult(content, SourceReadme)), nil
 	}
 
 	if r.DB != nil && r.GenerateDoc != nil {
@@ -122,14 +190,18 @@ func (r *Resolver) Resolve(ctx context.Context, tool store.Tool) (DocResult, err
 			return DocResult{}, err
 		}
 		if ok {
-			return result, nil
+			return withWarnings(result), nil
 		}
 	}
 
-	return newResult(tool.Description, SourceFallback), nil
+	return withWarnings(newResult(tool.Description, SourceFallback)), nil
 }
 
+// newResult es el único punto de saneado del contenido externo (README, man,
+// help, descripciones): neutraliza secuencias de terminal (OSC/CSI) antes de
+// que lleguen a glamour/lipgloss o a la salida cruda.
 func newResult(content string, source string) DocResult {
+	content = textsafe.Sanitize(content)
 	return DocResult{
 		Content:  content,
 		Source:   source,
@@ -177,6 +249,7 @@ func (r *Resolver) tryAIGenerated(ctx context.Context, tool store.Tool) (DocResu
 // que evita que show.go/loadDocCmd disparen una traducción adicional sobre
 // contenido que ya está en el idioma por defecto.
 func newAIGeneratedResult(content string) DocResult {
+	content = textsafe.Sanitize(content)
 	return DocResult{
 		Content:  content,
 		Source:   SourceAIGenerated,
@@ -200,6 +273,9 @@ func metadataHash(tool store.Tool) string {
 }
 
 func (r *Resolver) isInstalled(name string) bool {
+	if !safeName(name) {
+		return false
+	}
 	lookPath := r.LookPath
 	if lookPath == nil {
 		lookPath = exec.LookPath
@@ -208,15 +284,42 @@ func (r *Resolver) isInstalled(name string) bool {
 	return err == nil && path != ""
 }
 
-func (r *Resolver) tryMan(ctx context.Context, name string) (string, bool) {
-	out, err := r.runCommand(ctx, "man", name)
-	if err != nil || strings.TrimSpace(out) == "" {
-		return "", false
-	}
-	return out, true
+// safeName descarta nombres que `man`/LookPath interpretarían como ruta u
+// opción (ej. "./x", "-k"). Reutiliza la validación de nombres de paquete.
+func safeName(name string) bool {
+	return install.ValidateNames([]string{name}) == nil
 }
 
+// tryMan lee la man page con `man -- <name>`: man solo localiza y formatea
+// el documento, no ejecuta la herramienta. El "--" y safeName evitan que un
+// nombre se interprete como opción o como ruta de archivo.
+func (r *Resolver) tryMan(ctx context.Context, name string) (string, bool, error) {
+	if !safeName(name) {
+		return "", false, nil
+	}
+	out, err := r.runCommand(ctx, "man", "--", name)
+	if err != nil {
+		if ctx.Err() != nil {
+			return "", false, ctx.Err()
+		}
+		// man-db: exit 16 = "No manual entry"; es el caso normal de ausencia.
+		var exitErr *exec.ExitError
+		if (errors.As(err, &exitErr) && exitErr.ExitCode() == 16) || strings.Contains(out, "No manual entry") {
+			return "", false, nil
+		}
+		return "", false, err
+	}
+	if strings.TrimSpace(out) == "" {
+		return "", false, nil
+	}
+	return out, true, nil
+}
+
+// tryHelp EJECUTA la herramienta con --help. Solo se llama con AllowExec.
 func (r *Resolver) tryHelp(ctx context.Context, name string) (string, bool) {
+	if !safeName(name) {
+		return "", false
+	}
 	helpCtx, cancel := context.WithTimeout(ctx, helpTimeout)
 	defer cancel()
 
@@ -235,19 +338,63 @@ func (r *Resolver) runCommand(ctx context.Context, name string, args ...string) 
 	return run(ctx, name, args...)
 }
 
+// maxCommandOutput limita la salida capturada de un subproceso.
+const maxCommandOutput = 1 << 20 // 1 MiB
+
+// commandWaitDelay acota la espera de E/S tras terminar o cancelar el proceso
+// (un hijo que hereda las tuberías no debe colgar a la CLI).
+const commandWaitDelay = time.Second
+
+// limitedBuffer descarta lo que excede el límite sin devolver error, para no
+// bloquear al proceso escritor.
+type limitedBuffer struct {
+	buf bytes.Buffer
+	max int
+}
+
+func (l *limitedBuffer) Write(p []byte) (int, error) {
+	if room := l.max - l.buf.Len(); room > 0 {
+		if len(p) < room {
+			room = len(p)
+		}
+		l.buf.Write(p[:room])
+	}
+	return len(p), nil
+}
+
+// commandEnv construye el entorno del subproceso con allowlist: no hereda
+// secretos (OPENROUTER_API_KEY, tokens) del entorno del usuario.
+func commandEnv(environ []string) []string {
+	env := make([]string, 0, 8)
+	for _, kv := range environ {
+		key, _, _ := strings.Cut(kv, "=")
+		switch {
+		case key == "PATH", key == "HOME", key == "LANG", key == "TERM", strings.HasPrefix(key, "LC_"):
+			env = append(env, kv)
+		}
+	}
+	return append(env, "PAGER=cat", "MANPAGER=cat")
+}
+
 // runCommand es la implementación real (no mockeada) de ejecución de
 // comandos. Fuerza PAGER=cat/MANPAGER=cat para que `man` nunca intente abrir
-// un pager interactivo y quede colgado esperando input.
+// un pager interactivo, usa un entorno con allowlist, limita la salida a
+// maxCommandOutput y acota la espera con WaitDelay.
 func runCommand(ctx context.Context, name string, args ...string) (string, error) {
 	cmd := exec.CommandContext(ctx, name, args...)
-	cmd.Env = append(os.Environ(), "PAGER=cat", "MANPAGER=cat")
+	cmd.Env = commandEnv(os.Environ())
+	if name == "pacman" {
+		// Campos de `pacman -Qi/-Si` estables para el parseo.
+		cmd.Env = append(cmd.Env, "LC_ALL=C")
+	}
+	cmd.WaitDelay = commandWaitDelay
 
-	var buf bytes.Buffer
-	cmd.Stdout = &buf
-	cmd.Stderr = &buf
+	buf := &limitedBuffer{max: maxCommandOutput}
+	cmd.Stdout = buf
+	cmd.Stderr = buf
 
 	err := cmd.Run()
-	return buf.String(), err
+	return buf.buf.String(), err
 }
 
 // tryReadme intenta traer el README del repo apuntado por homepage, si es

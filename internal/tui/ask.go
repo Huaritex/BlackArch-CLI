@@ -1,14 +1,17 @@
 package tui
 
 import (
+	"context"
 	"fmt"
 	"strings"
 
 	"github.com/charmbracelet/bubbles/key"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/huaritex/blackarch-cli/internal/assist"
+	"github.com/huaritex/blackarch-cli/internal/textsafe"
 )
 
 // handleAskInputKey maneja el teclado en el prompt de consulta del
@@ -30,7 +33,25 @@ func (m Model) handleAskInputKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m.askErr = nil
 		m.askResults = nil
 		m.askIdx = 0
-		return m, tea.Batch(askCmd(m.ctx, m.db, query), m.spinner.Tick)
+		if m.askCancel != nil {
+			m.askCancel()
+		}
+		ctx, cancel := context.WithCancel(m.ctx)
+		m.askCancel = cancel
+		m.askRequest++
+		requestID := m.askRequest
+		request := askCmd(ctx, m.db, query)
+		if m.localAssist != nil {
+			request = func() tea.Msg {
+				recs, source, err := m.localAssist(ctx, query)
+				return askResultMsg{results: recs, source: source, err: err}
+			}
+		}
+		return m, tea.Batch(func() tea.Msg {
+			result := request().(askResultMsg)
+			result.request = requestID
+			return result
+		}, m.spinner.Tick)
 	case "esc":
 		m.askInput.SetValue("")
 		m.askInput.Blur()
@@ -71,6 +92,12 @@ func (m Model) viewAsk() string {
 func (m Model) handleAskResultsKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	switch {
 	case key.Matches(msg, keys.Back):
+		if m.askCancel != nil {
+			m.askCancel()
+			m.askCancel = nil
+			m.askRequest++
+		}
+		m.loadingAsk = false
 		m.mode = m.prevMode
 		return m, nil
 	case key.Matches(msg, keys.Help):
@@ -107,16 +134,19 @@ func (m Model) handleAskResultsKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 func (m Model) viewAskResults() string {
 	header := lipgloss.JoinVertical(lipgloss.Left,
 		titleStyle.Render("Asistente"),
-		labelStyle.Render("Consulta:")+" "+m.askQuery,
+		labelStyle.Render("Consulta:")+" "+textsafe.Sanitize(m.askQuery),
 	)
 
 	sections := []string{header, ""}
+	if !m.loadingAsk && m.askSource != "" {
+		sections = append(sections, mutedStyle.Render(textsafe.Sanitize(m.askSource)), "")
+	}
 
 	switch {
 	case m.loadingAsk:
 		sections = append(sections, "  "+m.spinner.View()+" Pensando...", "")
 	case m.askErr != nil:
-		sections = append(sections, errorStyle.Render("Error: "+m.askErr.Error()), "")
+		sections = append(sections, errorStyle.Render("Error: "+textsafe.Sanitize(m.askErr.Error())), "")
 	case len(m.askResults) == 0:
 		sections = append(sections,
 			mutedStyle.Render("No encontré herramientas del catálogo local relacionadas con esa consulta."),
@@ -125,7 +155,7 @@ func (m Model) viewAskResults() string {
 	default:
 		if m.askFromAI {
 			sections = append(sections, aiWarningStyle.Render(assist.Warning), "")
-		} else {
+		} else if m.askSource == "" {
 			sections = append(sections, mutedStyle.Render("Coincidencias por búsqueda de texto (sin ranking por IA); configurá OPENROUTER_API_KEY para sugerencias justificadas."), "")
 		}
 		sections = append(sections, m.askResultsListView(), "")
@@ -137,7 +167,7 @@ func (m Model) viewAskResults() string {
 	}
 	sections = append(sections, footer)
 
-	return lipgloss.JoinVertical(lipgloss.Left, sections...)
+	return ansi.Wrap(lipgloss.JoinVertical(lipgloss.Left, sections...), max(1, m.width), "")
 }
 
 // askResultsListView renderiza la lista navegable de recomendaciones, con la
@@ -153,11 +183,11 @@ func (m Model) askResultsListView() string {
 		if m.favorites[rec.Tool.Name] {
 			star = favoriteStyle.Render("★ ")
 		}
-		reason := rec.Reason
+		reason := textsafe.Sanitize(rec.Reason)
 		if reason == "" {
 			reason = "—"
 		}
-		row := fmt.Sprintf("%s%-*s %-*s %s", star, nameW, truncate(rec.Tool.Name, nameW), catW, truncate(rec.Tool.Category, catW), truncate(reason, reasonW))
+		row := fmt.Sprintf("%s%-*s %-*s %s", star, nameW, truncate(rec.Tool.Name, nameW), catW, truncate(textsafe.Sanitize(rec.Tool.Category), catW), truncate(reason, reasonW))
 		if i == m.askIdx {
 			row = selectedRowStyle.Width(max(1, m.width-4)).Render(row)
 		}

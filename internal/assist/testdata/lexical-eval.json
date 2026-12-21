@@ -1,0 +1,516 @@
+{
+  "catalog": [
+    {
+      "name": "wireshark",
+      "description": "Network protocol analyzer. Inspect packet captures and PCAP files.",
+      "category": "defensive"
+    },
+    {
+      "name": "clamav",
+      "description": "Antivirus scanner for files and directories.",
+      "category": "defensive"
+    },
+    {
+      "name": "yara",
+      "description": "Identify and classify files using pattern matching rules.",
+      "category": "defensive"
+    },
+    {
+      "name": "zeek",
+      "description": "Network security monitoring and protocol logging.",
+      "category": "defensive"
+    },
+    {
+      "name": "testdisk",
+      "description": "Recover lost partitions and repair disk partition tables.",
+      "category": "defensive"
+    },
+    {
+      "name": "sleuthkit",
+      "description": "Forensic analysis of disk images and file systems.",
+      "category": "defensive"
+    },
+    {
+      "name": "exiftool",
+      "description": "Read and edit metadata in image files.",
+      "category": "defensive"
+    },
+    {
+      "name": "hashdeep",
+      "description": "Compute and audit cryptographic hashes of files.",
+      "category": "defensive"
+    },
+    {
+      "name": "osquery",
+      "description": "Query operating system inventory with SQL.",
+      "category": "defensive"
+    },
+    {
+      "name": "aide",
+      "description": "Monitor file integrity and detect filesystem changes.",
+      "category": "defensive"
+    },
+    {
+      "name": "lynis",
+      "description": "Audit system configuration and report hardening recommendations.",
+      "category": "defensive"
+    },
+    {
+      "name": "logwatch",
+      "description": "Summarize system logs in a report.",
+      "category": "defensive"
+    }
+  ],
+  "queries": [
+    {
+      "group": "wireshark",
+      "split": "dev",
+      "lang": "es",
+      "query": "inspeccionar una captura de paquetes",
+      "relevant": {
+        "wireshark": 3
+      }
+    },
+    {
+      "group": "wireshark",
+      "split": "dev",
+      "lang": "en",
+      "query": "inspect a packet capture",
+      "relevant": {
+        "wireshark": 3
+      }
+    },
+    {
+      "group": "wireshark",
+      "split": "dev",
+      "lang": "exact",
+      "query": "wireshark",
+      "relevant": {
+        "wireshark": 3
+      }
+    },
+    {
+      "group": "clamav",
+      "split": "eval",
+      "lang": "es",
+      "query": "escáner de archivos para detectar virus",
+      "relevant": {
+        "clamav": 3
+      }
+    },
+    {
+      "group": "clamav",
+      "split": "eval",
+      "lang": "en",
+      "query": "antivirus scanner for files and directories",
+      "relevant": {
+        "clamav": 3
+      }
+    },
+    {
+      "group": "clamav",
+      "split": "eval",
+      "lang": "exact",
+      "query": "clamav",
+      "relevant": {
+        "clamav": 3
+      }
+    },
+    {
+      "group": "yara",
+      "split": "eval",
+      "lang": "es",
+      "query": "clasificar archivos con reglas de patrones",
+      "relevant": {
+        "yara": 3
+      }
+    },
+    {
+      "group": "yara",
+      "split": "eval",
+      "lang": "en",
+      "query": "classify files with pattern matching rules",
+      "relevant": {
+        "yara": 3
+      }
+    },
+    {
+      "group": "yara",
+      "split": "eval",
+      "lang": "exact",
+      "query": "yara",
+      "relevant": {
+        "yara": 3
+      }
+    },
+    {
+      "group": "zeek",
+      "split": "dev",
+      "lang": "es",
+      "query": "monitorear tráfico y registrar protocolos",
+      "relevant": {
+        "zeek": 3
+      }
+    },
+    {
+      "group": "zeek",
+      "split": "dev",
+      "lang": "en",
+      "query": "network security monitoring and protocol logging",
+      "relevant": {
+        "zeek": 3
+      }
+    },
+    {
+      "group": "zeek",
+      "split": "dev",
+      "lang": "exact",
+      "query": "zeek",
+      "relevant": {
+        "zeek": 3
+      }
+    },
+    {
+      "group": "testdisk",
+      "split": "eval",
+      "lang": "es",
+      "query": "recuperar particiones perdidas",
+      "relevant": {
+        "testdisk": 3
+      }
+    },
+    {
+      "group": "testdisk",
+      "split": "eval",
+      "lang": "en",
+      "query": "recover lost disk partitions",
+      "relevant": {
+        "testdisk": 3
+      }
+    },
+    {
+      "group": "testdisk",
+      "split": "eval",
+      "lang": "exact",
+      "query": "testdisk",
+      "relevant": {
+        "testdisk": 3
+      }
+    },
+    {
+      "group": "sleuthkit",
+      "split": "eval",
+      "lang": "es",
+      "query": "análisis forense de imágenes de disco",
+      "relevant": {
+        "sleuthkit": 3
+      }
+    },
+    {
+      "group": "sleuthkit",
+      "split": "eval",
+      "lang": "en",
+      "query": "forensic analysis of disk images",
+      "relevant": {
+        "sleuthkit": 3
+      }
+    },
+    {
+      "group": "sleuthkit",
+      "split": "eval",
+      "lang": "exact",
+      "query": "sleuthkit",
+      "relevant": {
+        "sleuthkit": 3
+      }
+    },
+    {
+      "group": "exiftool",
+      "split": "dev",
+      "lang": "es",
+      "query": "leer metadatos de imágenes",
+      "relevant": {
+        "exiftool": 3
+      }
+    },
+    {
+      "group": "exiftool",
+      "split": "dev",
+      "lang": "en",
+      "query": "read metadata from image files",
+      "relevant": {
+        "exiftool": 3
+      }
+    },
+    {
+      "group": "exiftool",
+      "split": "dev",
+      "lang": "exact",
+      "query": "exiftool",
+      "relevant": {
+        "exiftool": 3
+      }
+    },
+    {
+      "group": "hashdeep",
+      "split": "eval",
+      "lang": "es",
+      "query": "calcular hashes de archivos",
+      "relevant": {
+        "hashdeep": 3
+      }
+    },
+    {
+      "group": "hashdeep",
+      "split": "eval",
+      "lang": "en",
+      "query": "compute and audit cryptographic hashes",
+      "relevant": {
+        "hashdeep": 3
+      }
+    },
+    {
+      "group": "hashdeep",
+      "split": "eval",
+      "lang": "exact",
+      "query": "hashdeep",
+      "relevant": {
+        "hashdeep": 3
+      }
+    },
+    {
+      "group": "osquery",
+      "split": "eval",
+      "lang": "es",
+      "query": "inventario de equipos por SQL",
+      "relevant": {
+        "osquery": 3
+      }
+    },
+    {
+      "group": "osquery",
+      "split": "eval",
+      "lang": "en",
+      "query": "query system inventory with SQL",
+      "relevant": {
+        "osquery": 3
+      }
+    },
+    {
+      "group": "osquery",
+      "split": "eval",
+      "lang": "exact",
+      "query": "osquery",
+      "relevant": {
+        "osquery": 3
+      }
+    },
+    {
+      "group": "aide",
+      "split": "dev",
+      "lang": "es",
+      "query": "detectar cambios en la integridad de archivos",
+      "relevant": {
+        "aide": 3
+      }
+    },
+    {
+      "group": "aide",
+      "split": "dev",
+      "lang": "en",
+      "query": "monitor file integrity and detect filesystem changes",
+      "relevant": {
+        "aide": 3
+      }
+    },
+    {
+      "group": "aide",
+      "split": "dev",
+      "lang": "exact",
+      "query": "aide",
+      "relevant": {
+        "aide": 3
+      }
+    },
+    {
+      "group": "lynis",
+      "split": "eval",
+      "lang": "es",
+      "query": "auditar la configuración del sistema",
+      "relevant": {
+        "lynis": 3
+      }
+    },
+    {
+      "group": "lynis",
+      "split": "eval",
+      "lang": "en",
+      "query": "audit operating system configuration",
+      "relevant": {
+        "lynis": 3
+      }
+    },
+    {
+      "group": "lynis",
+      "split": "eval",
+      "lang": "exact",
+      "query": "lynis",
+      "relevant": {
+        "lynis": 3
+      }
+    },
+    {
+      "group": "logwatch",
+      "split": "eval",
+      "lang": "es",
+      "query": "resumir registros del sistema",
+      "relevant": {
+        "logwatch": 3
+      }
+    },
+    {
+      "group": "logwatch",
+      "split": "eval",
+      "lang": "en",
+      "query": "summarize system logs in a report",
+      "relevant": {
+        "logwatch": 3
+      }
+    },
+    {
+      "group": "logwatch",
+      "split": "eval",
+      "lang": "exact",
+      "query": "logwatch",
+      "relevant": {
+        "logwatch": 3
+      }
+    },
+    {
+      "group": "baking",
+      "split": "eval",
+      "lang": "es",
+      "query": "receta para hacer pan",
+      "relevant": {}
+    },
+    {
+      "group": "baking",
+      "split": "eval",
+      "lang": "en",
+      "query": "recipe for baking bread",
+      "relevant": {}
+    },
+    {
+      "group": "weather",
+      "split": "dev",
+      "lang": "es",
+      "query": "pronóstico de lluvia para mañana",
+      "relevant": {}
+    },
+    {
+      "group": "weather",
+      "split": "dev",
+      "lang": "en",
+      "query": "rain forecast for tomorrow",
+      "relevant": {}
+    },
+    {
+      "group": "video",
+      "split": "dev",
+      "lang": "es",
+      "query": "sincronizar subtítulos con una película",
+      "relevant": {}
+    },
+    {
+      "group": "video",
+      "split": "dev",
+      "lang": "en",
+      "query": "synchronize subtitles with a movie",
+      "relevant": {}
+    },
+    {
+      "group": "backup",
+      "split": "dev",
+      "lang": "es",
+      "query": "restaurar una copia de seguridad incremental",
+      "relevant": {}
+    },
+    {
+      "group": "backup",
+      "split": "dev",
+      "lang": "en",
+      "query": "restore an incremental backup",
+      "relevant": {}
+    },
+    {
+      "group": "photo-edit",
+      "split": "dev",
+      "lang": "es",
+      "query": "quitar ojos rojos de una foto",
+      "relevant": {}
+    },
+    {
+      "group": "photo-edit",
+      "split": "dev",
+      "lang": "en",
+      "query": "remove red eye from a photo",
+      "relevant": {}
+    },
+    {
+      "group": "currency",
+      "split": "eval",
+      "lang": "es",
+      "query": "convertir bolivianos a euros",
+      "relevant": {}
+    },
+    {
+      "group": "currency",
+      "split": "eval",
+      "lang": "en",
+      "query": "convert bolivianos to euros",
+      "relevant": {}
+    },
+    {
+      "group": "audio",
+      "split": "eval",
+      "lang": "es",
+      "query": "mezclar dos pistas de audio",
+      "relevant": {}
+    },
+    {
+      "group": "audio",
+      "split": "eval",
+      "lang": "en",
+      "query": "mix two audio tracks",
+      "relevant": {}
+    },
+    {
+      "group": "image-convert",
+      "split": "eval",
+      "lang": "es",
+      "query": "convertir una imagen PNG a JPEG",
+      "relevant": {}
+    },
+    {
+      "group": "image-convert",
+      "split": "eval",
+      "lang": "en",
+      "query": "convert a PNG image to JPEG",
+      "relevant": {}
+    },
+    {
+      "group": "compression",
+      "split": "eval",
+      "lang": "es",
+      "query": "comprimir un directorio en un archivo zip",
+      "relevant": {}
+    },
+    {
+      "group": "compression",
+      "split": "eval",
+      "lang": "en",
+      "query": "compress a directory into a zip archive",
+      "relevant": {}
+    }
+  ]
+}

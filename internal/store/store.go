@@ -7,7 +7,9 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"os"
 	"strings"
+	"syscall"
 	"time"
 
 	_ "modernc.org/sqlite"
@@ -45,6 +47,11 @@ CREATE TABLE IF NOT EXISTS docs_cache (
 	source_type     TEXT NOT NULL DEFAULT '',
 	fetched_at      TIMESTAMP NOT NULL,
 	PRIMARY KEY (content_hash, lang)
+);
+
+CREATE TABLE IF NOT EXISTS meta (
+	key   TEXT PRIMARY KEY,
+	value TEXT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS favorites (
@@ -87,22 +94,43 @@ END;
 // Tool es la representación de una herramienta del catálogo tal como se
 // persiste en SQLite.
 type Tool struct {
-	Name        string
-	Version     string
-	Description string
-	Category    string
-	Homepage    string
+	Name        string `json:"name"`
+	Version     string `json:"version"`
+	Description string `json:"description"`
+	Category    string `json:"category"`
+	Homepage    string `json:"homepage"`
 }
 
 // DB envuelve la conexión SQLite y expone las operaciones de persistencia
 // del catálogo.
 type DB struct {
 	conn *sql.DB
+	path string // vacío para bases en memoria
 }
 
 // Open abre (o crea) la base SQLite en dsn y aplica el esquema. dsn puede
 // ser una ruta a archivo o ":memory:" para bases en memoria (útil en tests).
 func Open(ctx context.Context, dsn string) (*DB, error) {
+	onDisk := isFilePath(dsn)
+	if onDisk {
+		// Se crea con 0600 antes de que SQLite lo haga con el umask del
+		// proceso; contiene historial de búsqueda y favoritos.
+		if err := rejectNonRegular(dsn); err != nil {
+			return nil, err
+		}
+		f, err := os.OpenFile(dsn, os.O_RDWR|os.O_CREATE|syscall.O_NOFOLLOW, privateFileMode)
+		if err != nil {
+			return nil, fmt.Errorf("store: crear base de datos: %w", err)
+		}
+		if err := f.Chmod(privateFileMode); err != nil {
+			f.Close()
+			return nil, fmt.Errorf("store: restringir permisos de la base: %w", err)
+		}
+		if err := f.Close(); err != nil {
+			return nil, fmt.Errorf("store: cerrar base de datos: %w", err)
+		}
+	}
+
 	conn, err := sql.Open("sqlite", dsn)
 	if err != nil {
 		return nil, fmt.Errorf("store: abrir sqlite: %w", err)
@@ -123,13 +151,63 @@ func Open(ctx context.Context, dsn string) (*DB, error) {
 		return nil, fmt.Errorf("store: migrar esquema: %w", err)
 	}
 
+	if onDisk {
+		db.path = dsn
+		if err := hardenFiles(dsn); err != nil {
+			conn.Close()
+			return nil, err
+		}
+	}
+
 	return db, nil
+}
+
+// privateFileMode son los permisos de la base y sus archivos auxiliares.
+const privateFileMode = 0o600
+
+// isFilePath indica si dsn es una ruta a archivo plano (no ":memory:" ni URI).
+func isFilePath(dsn string) bool {
+	return dsn != "" && dsn != ":memory:" && !strings.HasPrefix(dsn, "file:")
+}
+
+// hardenFiles fuerza 0600 sobre la base y sus archivos -wal/-shm/-journal
+// si existen (también en instalaciones previas creadas con 0644).
+func hardenFiles(path string) error {
+	for _, suffix := range []string{"", "-wal", "-shm", "-journal"} {
+		if err := rejectNonRegular(path + suffix); err != nil {
+			return err
+		}
+		err := os.Chmod(path+suffix, privateFileMode)
+		if err != nil && !errors.Is(err, os.ErrNotExist) {
+			return fmt.Errorf("store: restringir permisos de %s: %w", path+suffix, err)
+		}
+	}
+	return nil
+}
+
+// rejectNonRegular falla si path existe y es symlink u otro archivo no
+// regular (evita seguir enlaces plantados hacia archivos ajenos).
+func rejectNonRegular(path string) error {
+	fi, err := os.Lstat(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("store: inspeccionar %s: %w", path, err)
+	}
+	if !fi.Mode().IsRegular() {
+		return fmt.Errorf("store: %s no es un archivo regular (symlink o especial)", path)
+	}
+	return nil
 }
 
 // Close cierra la conexión subyacente.
 func (db *DB) Close() error {
 	if err := db.conn.Close(); err != nil {
 		return fmt.Errorf("store: cerrar conexión: %w", err)
+	}
+	if db.path != "" {
+		return hardenFiles(db.path)
 	}
 	return nil
 }
@@ -195,6 +273,173 @@ func (db *DB) UpsertTools(ctx context.Context, tools []Tool) error {
 	}
 	defer tx.Rollback()
 
+	if err := upsertTools(ctx, tx, tools); err != nil {
+		return err
+	}
+	if err := refreshCategories(ctx, tx); err != nil {
+		return err
+	}
+
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("store: confirmar transacción: %w", err)
+	}
+
+	return nil
+}
+
+const metaSyncedAt = "catalog_synced_at"
+
+// ReplaceCatalog reemplaza el catálogo por tools en una única transacción:
+// upsert de las herramientas recibidas, borrado de las que ya no están
+// (favoritos e historial no se tocan), recálculo de categories y marca de
+// sincronización completada. Ante cualquier error se hace rollback y el
+// catálogo previo queda intacto.
+func (db *DB) ReplaceCatalog(ctx context.Context, tools []Tool) error {
+	return db.replaceCatalog(ctx, tools, false)
+}
+
+// SeedCatalog initializes an empty database with the offline starter set.
+func (db *DB) SeedCatalog(ctx context.Context, tools []Tool) error {
+	return db.replaceCatalog(ctx, tools, true)
+}
+
+func (db *DB) replaceCatalog(ctx context.Context, tools []Tool, starter bool) error {
+	if len(tools) == 0 {
+		return errors.New("store: catálogo vacío, no se reemplaza")
+	}
+	tx, err := db.conn.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("store: iniciar transacción: %w", err)
+	}
+	defer tx.Rollback()
+
+	if starter {
+		var exists bool
+		if err := tx.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM tools)").Scan(&exists); err != nil {
+			return err
+		}
+		if exists {
+			return errors.New("el catálogo inicial solo se puede cargar en una base vacía")
+		}
+	}
+	if err := upsertTools(ctx, tx, tools); err != nil {
+		return err
+	}
+
+	keep := make(map[string]struct{}, len(tools))
+	for _, t := range tools {
+		keep[t.Name] = struct{}{}
+	}
+	rows, err := tx.QueryContext(ctx, `SELECT name FROM tools`)
+	if err != nil {
+		return fmt.Errorf("store: listar tools existentes: %w", err)
+	}
+	var stale []string
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			rows.Close()
+			return fmt.Errorf("store: leer tool existente: %w", err)
+		}
+		if _, ok := keep[name]; !ok {
+			stale = append(stale, name)
+		}
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return fmt.Errorf("store: iterar tools existentes: %w", err)
+	}
+	rows.Close()
+	for _, name := range stale {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM tools WHERE name = ?`, name); err != nil {
+			return fmt.Errorf("store: borrar tool obsoleta %q: %w", name, err)
+		}
+	}
+
+	if _, err := tx.ExecContext(ctx, `DELETE FROM categories`); err != nil {
+		return fmt.Errorf("store: limpiar categories: %w", err)
+	}
+	if err := refreshCategories(ctx, tx); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `
+		INSERT INTO meta (key, value) VALUES (?, ?)
+		ON CONFLICT(key) DO UPDATE SET value = excluded.value
+	`, metaSyncedAt, time.Now().UTC().Format(time.RFC3339)); err != nil {
+		return fmt.Errorf("store: marcar sincronización: %w", err)
+	}
+	source := "remote"
+	if starter {
+		source = "starter"
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO meta (key, value) VALUES ('catalog_source', ?)
+		ON CONFLICT(key) DO UPDATE SET value = excluded.value`, source); err != nil {
+		return fmt.Errorf("store: guardar origen del catálogo: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("store: confirmar transacción: %w", err)
+	}
+	return nil
+}
+
+// IsStarterCatalog identifies an offline starter catalogue.
+func (db *DB) IsStarterCatalog(ctx context.Context) (bool, error) {
+	var starter bool
+	err := db.conn.QueryRowContext(ctx, `SELECT EXISTS(
+		SELECT 1 FROM meta WHERE key = 'catalog_source' AND value = 'starter'
+	)`).Scan(&starter)
+	return starter, err
+}
+
+// IsSynced indica si hay un catálogo utilizable: debe haber herramientas.
+// Bases anteriores a la marca de sincronización (sin fila en meta) con
+// herramientas se consideran sincronizadas (migración suave). Una base sin
+// herramientas nunca lo está, aunque exista el archivo (sync fallida).
+func (db *DB) IsSynced(ctx context.Context) (bool, error) {
+	var n int
+	if err := db.conn.QueryRowContext(ctx, `SELECT COUNT(*) FROM tools`).Scan(&n); err != nil {
+		return false, fmt.Errorf("store: contar tools: %w", err)
+	}
+	return n > 0, nil
+}
+
+// HasSyncMarker indica si meta contiene la marca catalog_synced_at. Una base
+// con herramientas pero sin marca (anterior a la marca) sigue siendo
+// IsSynced, pero el llamador puede avisar que conviene correr update.
+func (db *DB) HasSyncMarker(ctx context.Context) (bool, error) {
+	var n int
+	if err := db.conn.QueryRowContext(ctx, `SELECT COUNT(*) FROM meta WHERE key = ?`, metaSyncedAt).Scan(&n); err != nil {
+		return false, fmt.Errorf("store: leer marca de sincronización: %w", err)
+	}
+	return n > 0, nil
+}
+
+// CountUncategorized devuelve cuántas herramientas tienen categoría vacía.
+func (db *DB) CountUncategorized(ctx context.Context) (int, error) {
+	var n int
+	if err := db.conn.QueryRowContext(ctx, `SELECT COUNT(*) FROM tools WHERE category = ''`).Scan(&n); err != nil {
+		return 0, fmt.Errorf("store: contar tools sin categoría: %w", err)
+	}
+	return n, nil
+}
+
+type execer interface {
+	ExecContext(context.Context, string, ...any) (sql.Result, error)
+	PrepareContext(context.Context, string) (*sql.Stmt, error)
+}
+
+func refreshCategories(ctx context.Context, tx execer) error {
+	if _, err := tx.ExecContext(ctx, `
+		INSERT INTO categories (name, tool_count)
+		SELECT category, COUNT(*) FROM tools GROUP BY category
+		ON CONFLICT(name) DO UPDATE SET tool_count = excluded.tool_count
+	`); err != nil {
+		return fmt.Errorf("store: actualizar categories: %w", err)
+	}
+	return nil
+}
+
+func upsertTools(ctx context.Context, tx execer, tools []Tool) error {
 	stmt, err := tx.PrepareContext(ctx, `
 		INSERT INTO tools (name, version, description, category, homepage, updated_at)
 		VALUES (?, ?, ?, ?, ?, ?)
@@ -216,19 +461,6 @@ func (db *DB) UpsertTools(ctx context.Context, tools []Tool) error {
 			return fmt.Errorf("store: upsert tool %q: %w", t.Name, err)
 		}
 	}
-
-	if _, err := tx.ExecContext(ctx, `
-		INSERT INTO categories (name, tool_count)
-		SELECT category, COUNT(*) FROM tools GROUP BY category
-		ON CONFLICT(name) DO UPDATE SET tool_count = excluded.tool_count
-	`); err != nil {
-		return fmt.Errorf("store: actualizar categories: %w", err)
-	}
-
-	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("store: confirmar transacción: %w", err)
-	}
-
 	return nil
 }
 
@@ -241,62 +473,6 @@ func (db *DB) Stats(ctx context.Context) (toolCount int, categoryCount int, err 
 		return 0, 0, fmt.Errorf("store: contar categories: %w", err)
 	}
 	return toolCount, categoryCount, nil
-}
-
-// Search busca herramientas usando el índice FTS5 sobre name, description y
-// category, devolviendo los resultados ordenados por relevancia (bm25). Si
-// category no está vacío, restringe los resultados a esa categoría exacta.
-func (db *DB) Search(ctx context.Context, query string, category string) ([]Tool, error) {
-	sqlQuery := `
-		SELECT tools.name, tools.version, tools.description, tools.category, tools.homepage
-		FROM tools_fts
-		JOIN tools ON tools.id = tools_fts.rowid
-		WHERE tools_fts MATCH ?
-	`
-	args := []any{ftsQuery(query)}
-
-	if category != "" {
-		sqlQuery += " AND tools.category = ?"
-		args = append(args, category)
-	}
-	sqlQuery += " ORDER BY rank"
-
-	rows, err := db.conn.QueryContext(ctx, sqlQuery, args...)
-	if err != nil {
-		return nil, fmt.Errorf("store: buscar tools: %w", err)
-	}
-	defer rows.Close()
-
-	var tools []Tool
-	for rows.Next() {
-		var t Tool
-		if err := rows.Scan(&t.Name, &t.Version, &t.Description, &t.Category, &t.Homepage); err != nil {
-			return nil, fmt.Errorf("store: leer resultado de búsqueda: %w", err)
-		}
-		tools = append(tools, t)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("store: iterar resultados de búsqueda: %w", err)
-	}
-
-	return tools, nil
-}
-
-// ftsQuery convierte una consulta de usuario en una expresión MATCH segura
-// para FTS5: cada palabra se envuelve entre comillas dobles como frase
-// literal, evitando que caracteres como '-', '"' o '*' se interpreten como
-// operadores de FTS5 y rompan la consulta.
-func ftsQuery(raw string) string {
-	fields := strings.Fields(raw)
-	if len(fields) == 0 {
-		return `""`
-	}
-
-	quoted := make([]string, len(fields))
-	for i, f := range fields {
-		quoted[i] = `"` + strings.ReplaceAll(f, `"`, `""`) + `"`
-	}
-	return strings.Join(quoted, " ")
 }
 
 // SearchAny busca herramientas cuyo name, description o category contenga
@@ -352,11 +528,16 @@ func (db *DB) SearchAny(ctx context.Context, terms []string, category string, li
 
 // ftsAnyQuery convierte terms en una expresión MATCH de FTS5 con semántica
 // OR: cada término se envuelve entre comillas dobles como frase literal
-// (mismo escapeo que ftsQuery) y se unen con " OR ".
+// (mismo escapeo de comillas que query.FTSMatch) y se unen con " OR ".
 func ftsAnyQuery(terms []string) string {
-	quoted := make([]string, len(terms))
-	for i, t := range terms {
-		quoted[i] = `"` + strings.ReplaceAll(t, `"`, `""`) + `"`
+	quoted := make([]string, 0, len(terms))
+	seen := make(map[string]struct{}, len(terms))
+	for _, t := range terms {
+		if _, ok := seen[t]; ok {
+			continue
+		}
+		seen[t] = struct{}{}
+		quoted = append(quoted, `"`+strings.ReplaceAll(t, `"`, `""`)+`"`)
 	}
 	return strings.Join(quoted, " OR ")
 }
@@ -364,8 +545,8 @@ func ftsAnyQuery(terms []string) string {
 // Category representa una categoría del catálogo junto con la cantidad de
 // herramientas que contiene.
 type Category struct {
-	Name      string
-	ToolCount int
+	Name      string `json:"name"`
+	ToolCount int    `json:"tool_count"`
 }
 
 // ListCategories devuelve todas las categorías ordenadas alfabéticamente.
@@ -680,4 +861,22 @@ func (db *DB) SaveCachedTranslation(ctx context.Context, entry CachedTranslation
 	}
 
 	return nil
+}
+
+// ListTools returns the local catalog without using a text search expression.
+func (db *DB) ListTools(ctx context.Context) ([]Tool, error) {
+	rows, err := db.conn.QueryContext(ctx, `SELECT name, version, description, category, homepage FROM tools ORDER BY name`)
+	if err != nil {
+		return nil, fmt.Errorf("store: listar herramientas: %w", err)
+	}
+	defer rows.Close()
+	tools := []Tool{}
+	for rows.Next() {
+		var t Tool
+		if err := rows.Scan(&t.Name, &t.Version, &t.Description, &t.Category, &t.Homepage); err != nil {
+			return nil, err
+		}
+		tools = append(tools, t)
+	}
+	return tools, rows.Err()
 }

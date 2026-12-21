@@ -1,0 +1,114 @@
+{
+  "queries": [
+    {
+      "query": "consultar una captura de red con SQL",
+      "relevant": [
+        "packetq"
+      ],
+      "reads": "pcap",
+      "category": "networking",
+      "writes": "json"
+    },
+    {
+      "query": "query a packet capture with SQL",
+      "relevant": [
+        "packetq"
+      ],
+      "reads": "pcap",
+      "category": "networking",
+      "writes": "json"
+    },
+    {
+      "query": "reparar una captura pcapng dañada",
+      "relevant": [
+        "pcapfix"
+      ],
+      "reads": "pcapng",
+      "category": "networking",
+      "writes": "pcapng"
+    },
+    {
+      "query": "repair a corrupt capture",
+      "relevant": [
+        "pcapfix"
+      ],
+      "reads": "pcapng",
+      "category": "networking",
+      "writes": "pcapng"
+    },
+    {
+      "query": "estadísticas de protocolos de una captura",
+      "relevant": [
+        "tcpdstat"
+      ],
+      "reads": "pcap",
+      "category": "networking"
+    },
+    {
+      "query": "get protocol statistics from a tcpdump capture",
+      "relevant": [
+        "tcpdstat"
+      ],
+      "reads": "pcap",
+      "category": "networking"
+    },
+    {
+      "query": "packetq",
+      "relevant": [
+        "packetq"
+      ],
+      "reads": "pcap",
+      "category": "networking",
+      "writes": "json"
+    },
+    {
+      "query": "pcapfix",
+      "relevant": [
+        "pcapfix"
+      ],
+      "reads": "pcapng",
+      "category": "networking",
+      "writes": "pcapng"
+    },
+    {
+      "query": "receta de galletas de avena",
+      "relevant": [],
+      "reads": "pcap",
+      "category": "networking",
+      "writes": "json"
+    },
+    {
+      "query": "calculate an exchange rate",
+      "relevant": [],
+      "reads": "pcap",
+      "category": "networking",
+      "writes": "json"
+    },
+    {
+      "query": "comprimir una carpeta de fotos",
+      "relevant": [],
+      "reads": "pcapng",
+      "category": "networking",
+      "writes": "pcapng"
+    },
+    {
+      "query": "translate a subtitle file",
+      "relevant": [],
+      "reads": "pcapng",
+      "category": "networking",
+      "writes": "pcapng"
+    },
+    {
+      "query": "reproducir un video de mi cámara",
+      "relevant": [],
+      "reads": "pcap",
+      "category": "networking"
+    },
+    {
+      "query": "edit a photograph",
+      "relevant": [],
+      "reads": "pcap",
+      "category": "networking"
+    }
+  ]
+}

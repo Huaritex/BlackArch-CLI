@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"github.com/charmbracelet/bubbles/spinner"
-	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/huaritex/blackarch-cli/internal/playbook"
@@ -14,9 +13,8 @@ import (
 
 func newTestPlaybookModel(width, height int) Model {
 	m := Model{
-		spinner:         spinner.New(spinner.WithSpinner(spinner.Dot)),
-		favorites:       map[string]bool{},
-		installPassword: textinput.New(),
+		spinner:   spinner.New(spinner.WithSpinner(spinner.Dot)),
+		favorites: map[string]bool{},
 	}
 	m.width, m.height = width, height
 	return m
@@ -142,8 +140,8 @@ func TestHandlePlaybookDetailKey_InstallAllOpensBatchConfirm(t *testing.T) {
 	if got.installTarget != "" {
 		t.Errorf("installTarget = %q, debería quedar vacío en una instalación en lote", got.installTarget)
 	}
-	if cmd == nil {
-		t.Fatal("startBatchInstallConfirm() debería enfocar el input de contraseña")
+	if cmd != nil {
+		t.Fatal("startBatchInstallConfirm() debe esperar confirmación antes de ejecutar")
 	}
 }
 

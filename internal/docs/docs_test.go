@@ -55,6 +55,7 @@ func TestResolve_HelpFallbackWhenNoManPage(t *testing.T) {
 	var calledArgs [][]string
 
 	r := &Resolver{
+		AllowExec: true,
 		LookPath: func(file string) (string, error) {
 			return "/usr/bin/mytool", nil
 		},
@@ -264,6 +265,7 @@ func TestResolve_ManAndHelpBothFailFallsBackToReadme(t *testing.T) {
 	defer server.Close()
 
 	r := &Resolver{
+		AllowExec: true,
 		LookPath: func(file string) (string, error) {
 			return "/usr/bin/tool", nil
 		},

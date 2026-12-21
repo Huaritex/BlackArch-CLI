@@ -21,7 +21,8 @@ func (m Model) handleHelpKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 func (m Model) viewHelp() string {
 	keyStyle := lipgloss.NewStyle().Bold(true).Foreground(colorAccent).Width(16)
 
-	lines := []string{titleStyle.Render("Atajos de teclado"), ""}
+	lines := []string{titleStyle.Render("Atajos de teclado"),
+		mutedStyle.Render("Guía · blackarch-cli quickstart"), ""}
 	for _, entry := range helpEntries() {
 		lines = append(lines, keyStyle.Render(entry[0])+"  "+entry[1])
 	}
@@ -37,11 +38,7 @@ func (m Model) viewHelp() string {
 	return lipgloss.Place(m.width, m.height, lipgloss.Center, lipgloss.Center, box)
 }
 
-// handleConfirmInstallKey resuelve el diálogo de confirmación de 'i': si
-// pacman no está disponible, sólo permite volver; si lo está, todo el
-// input (salvo enter/esc/q) se delega al textinput de contraseña de sudo, y
-// enter arranca la instalación real (ver startInstallCmd en commands.go),
-// pasando a modeInstall.
+// handleConfirmInstallKey confirms the operation before yielding the terminal.
 func (m Model) handleConfirmInstallKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	if !install.Available() {
 		switch msg.String() {
@@ -50,35 +47,23 @@ func (m Model) handleConfirmInstallKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 		return m, nil
 	}
-
 	switch msg.String() {
 	case "enter":
-		password := m.installPassword.Value()
-		m.installPassword.SetValue("")
-		m.installPassword.Blur()
-
 		m.mode = modeInstall
 		m.installRunning = true
 		m.installDone = false
 		m.installErr = nil
 		m.installOutput = nil
 		m.installViewport.SetContent("")
-		m.installViewport.GotoTop()
-
-		if len(m.installTargets) > 0 {
-			return m, tea.Batch(startBatchInstallCmd(m.installTargets, password), m.spinner.Tick)
+		names := m.installTargets
+		if len(names) == 0 {
+			names = []string{m.installTarget}
 		}
-		return m, tea.Batch(startInstallCmd(m.installTarget, password), m.spinner.Tick)
+		return m, startInstallCmd(m.ctx, names)
 	case "esc", "q":
-		m.installPassword.SetValue("")
-		m.installPassword.Blur()
 		m.mode = m.prevMode
-		return m, nil
 	}
-
-	var cmd tea.Cmd
-	m.installPassword, cmd = m.installPassword.Update(msg)
-	return m, cmd
+	return m, nil
 }
 
 func (m Model) viewConfirmInstall() string {
@@ -97,7 +82,7 @@ func (m Model) viewConfirmInstall() string {
 		)
 	} else {
 		lines = append(lines,
-			m.installPassword.View(),
+			mutedStyle.Render("sudo y pacman pedirán contraseña y confirmación en la terminal."),
 			"",
 			mutedStyle.Render("[enter] instalar     [esc/q] cancelar"),
 		)

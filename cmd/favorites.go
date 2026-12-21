@@ -1,10 +1,10 @@
 package cmd
 
 import (
-	"context"
 	"errors"
 	"fmt"
 
+	"github.com/huaritex/blackarch-cli/internal/store"
 	"github.com/spf13/cobra"
 )
 
@@ -28,14 +28,13 @@ func init() {
 }
 
 func runFavorites(cmd *cobra.Command, args []string) error {
-	ctx := context.Background()
+	ctx := cmd.Context()
 	out := cmd.OutOrStdout()
 
 	db, err := openExistingDB(ctx)
 	if err != nil {
 		if errors.Is(err, errCatalogNotSynced) {
-			fmt.Fprintln(out, errCatalogNotSynced)
-			return nil
+			return errCatalogNotSynced
 		}
 		return fmt.Errorf("abrir base de datos: %w", err)
 	}
@@ -45,6 +44,9 @@ func runFavorites(cmd *cobra.Command, args []string) error {
 		if err := db.RemoveFavorite(ctx, favoritesRemove); err != nil {
 			return fmt.Errorf("quitar favorito: %w", err)
 		}
+		if jsonOutput {
+			return writeJSON(cmd, map[string]string{"removed": favoritesRemove})
+		}
 		fmt.Fprintf(out, "%s quitado de favoritos.\n", favoritesRemove)
 		return nil
 	}
@@ -52,6 +54,13 @@ func runFavorites(cmd *cobra.Command, args []string) error {
 	tools, err := db.ListFavoriteTools(ctx)
 	if err != nil {
 		return fmt.Errorf("listar favoritos: %w", err)
+	}
+
+	if jsonOutput {
+		if tools == nil {
+			tools = []store.Tool{}
+		}
+		return writeJSON(cmd, tools)
 	}
 
 	if len(tools) == 0 {

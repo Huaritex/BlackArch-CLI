@@ -69,10 +69,10 @@ func Get(slug string) (Playbook, bool, error) {
 type ResolvedStep struct {
 	// ToolName es el nombre tal como aparece en el playbook, disponible
 	// aunque InCatalog sea false (para poder mostrar igual qué se esperaba).
-	ToolName  string
-	Note      string
-	Tool      store.Tool
-	InCatalog bool
+	ToolName  string     `json:"tool_name"`
+	Note      string     `json:"note"`
+	Tool      store.Tool `json:"tool"`
+	InCatalog bool       `json:"in_catalog"`
 }
 
 // Resolve cruza cada Step de p con el catálogo local vía db.GetTool. Un

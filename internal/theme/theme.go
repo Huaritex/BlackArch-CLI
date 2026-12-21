@@ -1,0 +1,27 @@
+// Package theme contains the shared terminal palette for CLI and TUI.
+package theme
+
+import (
+	"fmt"
+	"github.com/charmbracelet/lipgloss"
+	"os"
+)
+
+type Palette struct{ Accent, Good, Muted, Warn, Error, Text, Background lipgloss.Color }
+
+func Resolve(name string) (Palette, error) {
+	if _, ok := os.LookupEnv("NO_COLOR"); ok {
+		name = "plain"
+	}
+	switch name {
+	case "", "red":
+		return Palette{"#E63946", "#F1D4D6", "#9A9298", "#F2C94C", "#FF6470", "#F4EDF0", "#161216"}, nil
+	case "classic":
+		return Palette{"#7D56F4", "#04B575", "#929292", "#F2C94C", "#E63946", "#FFFFFF", "#181818"}, nil
+	case "plain":
+		return Palette{}, nil
+	default:
+		return Palette{}, fmt.Errorf("tema %q desconocido: usá red, classic o plain", name)
+	}
+}
+func Current() Palette { p, _ := Resolve(os.Getenv("BLACKARCH_THEME")); return p }

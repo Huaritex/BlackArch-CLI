@@ -1,0 +1,348 @@
+{
+  "queries": [
+    {
+      "group": "baking",
+      "split": "eval",
+      "lang": "es",
+      "query": "receta para hacer pan",
+      "relevant": {}
+    },
+    {
+      "group": "baking",
+      "split": "eval",
+      "lang": "en",
+      "query": "recipe for baking bread",
+      "relevant": {}
+    },
+    {
+      "group": "weather",
+      "split": "dev",
+      "lang": "es",
+      "query": "pronóstico de lluvia para mañana",
+      "relevant": {}
+    },
+    {
+      "group": "weather",
+      "split": "dev",
+      "lang": "en",
+      "query": "rain forecast for tomorrow",
+      "relevant": {}
+    },
+    {
+      "group": "video",
+      "split": "dev",
+      "lang": "es",
+      "query": "sincronizar subtítulos con una película",
+      "relevant": {}
+    },
+    {
+      "group": "video",
+      "split": "dev",
+      "lang": "en",
+      "query": "synchronize subtitles with a movie",
+      "relevant": {}
+    },
+    {
+      "group": "backup",
+      "split": "dev",
+      "lang": "es",
+      "query": "restaurar una copia de seguridad incremental",
+      "relevant": {}
+    },
+    {
+      "group": "backup",
+      "split": "dev",
+      "lang": "en",
+      "query": "restore an incremental backup",
+      "relevant": {}
+    },
+    {
+      "group": "photo-edit",
+      "split": "dev",
+      "lang": "es",
+      "query": "quitar ojos rojos de una foto",
+      "relevant": {}
+    },
+    {
+      "group": "photo-edit",
+      "split": "dev",
+      "lang": "en",
+      "query": "remove red eye from a photo",
+      "relevant": {}
+    },
+    {
+      "group": "currency",
+      "split": "eval",
+      "lang": "es",
+      "query": "convertir bolivianos a euros",
+      "relevant": {}
+    },
+    {
+      "group": "currency",
+      "split": "eval",
+      "lang": "en",
+      "query": "convert bolivianos to euros",
+      "relevant": {}
+    },
+    {
+      "group": "audio",
+      "split": "eval",
+      "lang": "es",
+      "query": "mezclar dos pistas de audio",
+      "relevant": {}
+    },
+    {
+      "group": "audio",
+      "split": "eval",
+      "lang": "en",
+      "query": "mix two audio tracks",
+      "relevant": {}
+    },
+    {
+      "group": "image-convert",
+      "split": "eval",
+      "lang": "es",
+      "query": "convertir una imagen PNG a JPEG",
+      "relevant": {}
+    },
+    {
+      "group": "image-convert",
+      "split": "eval",
+      "lang": "en",
+      "query": "convert a PNG image to JPEG",
+      "relevant": {}
+    },
+    {
+      "group": "compression",
+      "split": "eval",
+      "lang": "es",
+      "query": "comprimir un directorio en un archivo zip",
+      "relevant": {}
+    },
+    {
+      "group": "compression",
+      "split": "eval",
+      "lang": "en",
+      "query": "compress a directory into a zip archive",
+      "relevant": {}
+    },
+    {
+      "group": "pcap-repair",
+      "split": "dev",
+      "lang": "es",
+      "query": "reparar un archivo pcap dañado",
+      "relevant": {
+        "pcapfix": 3
+      }
+    },
+    {
+      "group": "pcap-repair",
+      "split": "dev",
+      "lang": "en",
+      "query": "repair a broken pcap file",
+      "relevant": {
+        "pcapfix": 3
+      }
+    },
+    {
+      "group": "disk-format",
+      "split": "dev",
+      "lang": "es",
+      "query": "guardar una imagen forense de disco en formato AFF",
+      "relevant": {
+        "afflib": 3
+      }
+    },
+    {
+      "group": "disk-format",
+      "split": "dev",
+      "lang": "en",
+      "query": "store a forensic disk image in AFF format",
+      "relevant": {
+        "afflib": 3
+      }
+    },
+    {
+      "group": "log-inspection",
+      "split": "dev",
+      "lang": "es",
+      "query": "analizar registros con un motor similar a Snort",
+      "relevant": {
+        "sagan": 3
+      }
+    },
+    {
+      "group": "log-inspection",
+      "split": "dev",
+      "lang": "en",
+      "query": "analyze logs with a Snort-like engine",
+      "relevant": {
+        "sagan": 3
+      }
+    },
+    {
+      "group": "image-acquisition",
+      "split": "dev",
+      "lang": "es",
+      "query": "crear imágenes forenses con una interfaz para dd",
+      "relevant": {
+        "air": 3
+      }
+    },
+    {
+      "group": "image-acquisition",
+      "split": "dev",
+      "lang": "en",
+      "query": "create forensic images with a graphical frontend to dd",
+      "relevant": {
+        "air": 3
+      }
+    },
+    {
+      "group": "ntfs",
+      "split": "dev",
+      "lang": "es",
+      "query": "interpretar un sistema NTFS para respuesta a incidentes",
+      "relevant": {
+        "dfir-ntfs": 3
+      }
+    },
+    {
+      "group": "ntfs",
+      "split": "dev",
+      "lang": "en",
+      "query": "parse NTFS for incident response",
+      "relevant": {
+        "dfir-ntfs": 3
+      }
+    },
+    {
+      "group": "privacy",
+      "split": "dev",
+      "lang": "es",
+      "query": "quitar metadatos de archivos antes de compartirlos",
+      "relevant": {
+        "mat": 3
+      }
+    },
+    {
+      "group": "privacy",
+      "split": "dev",
+      "lang": "en",
+      "query": "anonymize file metadata before sharing",
+      "relevant": {
+        "mat": 3
+      }
+    },
+    {
+      "group": "pcap-sql",
+      "split": "eval",
+      "lang": "es",
+      "query": "consultar una captura pcap con SQL",
+      "relevant": {
+        "packetq": 3
+      }
+    },
+    {
+      "group": "pcap-sql",
+      "split": "eval",
+      "lang": "en",
+      "query": "query a PCAP capture with SQL",
+      "relevant": {
+        "packetq": 3
+      }
+    },
+    {
+      "group": "pcap-stats",
+      "split": "eval",
+      "lang": "es",
+      "query": "obtener estadísticas de protocolos de una captura tcpdump",
+      "relevant": {
+        "tcpdstat": 3
+      }
+    },
+    {
+      "group": "pcap-stats",
+      "split": "eval",
+      "lang": "en",
+      "query": "get protocol statistics from a tcpdump capture",
+      "relevant": {
+        "tcpdstat": 3
+      }
+    },
+    {
+      "group": "firefox-artifacts",
+      "split": "eval",
+      "lang": "es",
+      "query": "analizar artefactos de Firefox para informática forense",
+      "relevant": {
+        "dumpzilla": 3
+      }
+    },
+    {
+      "group": "firefox-artifacts",
+      "split": "eval",
+      "lang": "en",
+      "query": "analyze Firefox artifacts for digital forensics",
+      "relevant": {
+        "dumpzilla": 3
+      }
+    },
+    {
+      "group": "chain-of-custody",
+      "split": "eval",
+      "lang": "es",
+      "query": "crear una imagen de disco con hashing durante la copia",
+      "relevant": {
+        "dcfldd": 3,
+        "dc3dd": 3
+      }
+    },
+    {
+      "group": "chain-of-custody",
+      "split": "eval",
+      "lang": "en",
+      "query": "create a disk image with hashing during acquisition",
+      "relevant": {
+        "dcfldd": 3,
+        "dc3dd": 3
+      }
+    },
+    {
+      "group": "ios-backup",
+      "split": "eval",
+      "lang": "es",
+      "query": "analizar una copia de seguridad de un iPhone",
+      "relevant": {
+        "ipba2": 3
+      }
+    },
+    {
+      "group": "ios-backup",
+      "split": "eval",
+      "lang": "en",
+      "query": "analyze an iPhone backup",
+      "relevant": {
+        "ipba2": 3
+      }
+    },
+    {
+      "group": "integrity",
+      "split": "eval",
+      "lang": "es",
+      "query": "descubrir cambios de integridad en archivos del sistema",
+      "relevant": {
+        "aide": 3
+      }
+    },
+    {
+      "group": "integrity",
+      "split": "eval",
+      "lang": "en",
+      "query": "detect file integrity changes on the system",
+      "relevant": {
+        "aide": 3
+      }
+    }
+  ]
+}

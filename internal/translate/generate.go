@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
 	"strings"
 	"time"
 
@@ -78,23 +77,9 @@ func GenerateDoc(ctx context.Context, tool store.Tool) (GeneratedDoc, error) {
 // dispara un reintento adicional acá: esas son dos capas de reintento
 // distintas.
 func (t *Translator) GenerateDoc(ctx context.Context, tool store.Tool) (GeneratedDoc, error) {
-	apiKey := t.APIKey
-	if apiKey == "" {
-		apiKey = os.Getenv("OPENROUTER_API_KEY")
-	}
-	if apiKey == "" {
-		return GeneratedDoc{}, ErrMissingAPIKey
-	}
-
-	model := t.resolveModel()
-	messages := []chatMessage{
-		{Role: "system", Content: generateSystemPrompt},
-		{Role: "user", Content: buildGeneratePrompt(tool)},
-	}
-
 	var lastErr error
 	for attempt := 1; attempt <= generateMaxJSONAttempts; attempt++ {
-		raw, err := t.callChat(ctx, apiKey, model, messages)
+		raw, err := t.Chat(ctx, generateSystemPrompt, buildGeneratePrompt(tool))
 		if err != nil {
 			return GeneratedDoc{}, err
 		}

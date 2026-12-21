@@ -13,6 +13,7 @@ import (
 	"github.com/huaritex/blackarch-cli/internal/playbook"
 	"github.com/huaritex/blackarch-cli/internal/render"
 	"github.com/huaritex/blackarch-cli/internal/store"
+	"github.com/huaritex/blackarch-cli/internal/textsafe"
 	"github.com/huaritex/blackarch-cli/internal/translate"
 )
 
@@ -69,13 +70,15 @@ func loadDocCmd(ctx context.Context, db *store.DB, tool store.Tool, lang string,
 
 		if doc.Source != docs.SourceAIGenerated && doc.Language != "" && doc.Language != lang {
 			if translatedText, terr := translate.Translate(ctx, doc.Content, lang); terr != nil {
-				warning = terr.Error()
+				warning = textsafe.Sanitize(terr.Error())
 			} else {
 				content = translatedText
 				translated = true
 			}
 		}
 
+		// La traducción (API/cache) es texto externo: sanear antes de glamour.
+		content = textsafe.Sanitize(content)
 		rendered, err := render.Markdown(content, width)
 		if err != nil {
 			return docLoadedMsg{err: fmt.Errorf("renderizar manual de %q: %w", tool.Name, err)}
@@ -95,33 +98,13 @@ func loadSearchHistoryCmd(ctx context.Context, db *store.DB) tea.Cmd {
 	}
 }
 
-// startInstallCmd lanza en background la instalación de toolName vía
-// internal/install y devuelve de inmediato installStartedMsg con el canal
-// de eventos; el resto de las líneas se leen después con
-// waitForInstallEvent, sin bloquear la UI.
-func startInstallCmd(toolName, password string) tea.Cmd {
-	return func() tea.Msg {
-		events := make(chan install.Event, 64)
-		go install.Run(context.Background(), toolName, password, events)
-		return installStartedMsg{events: events}
+// startInstallCmd yields the terminal to sudo/pacman, preserving their prompts.
+func startInstallCmd(ctx context.Context, names []string) tea.Cmd {
+	process, err := (install.Pacman{}).InstallCommand(ctx, names)
+	if err != nil {
+		return func() tea.Msg { return installDoneMsg{err: err} }
 	}
-}
-
-// waitForInstallEvent lee el próximo evento del canal de instalación y lo
-// traduce al tea.Msg correspondiente. Tras cada línea vuelve a encolarse a
-// sí misma (ver el case installLineMsg en update.go) para seguir
-// escuchando hasta que llegue el evento final o se cierre el canal.
-func waitForInstallEvent(events chan install.Event) tea.Cmd {
-	return func() tea.Msg {
-		ev, ok := <-events
-		if !ok {
-			return installDoneMsg{}
-		}
-		if ev.Done {
-			return installDoneMsg{err: ev.Err}
-		}
-		return installLineMsg(ev.Line)
-	}
+	return tea.ExecProcess(process, func(err error) tea.Msg { return installDoneMsg{err: err} })
 }
 
 // askCmd resuelve una consulta en lenguaje natural de forma asíncrona (ver
@@ -151,17 +134,5 @@ func resolvePlaybookCmd(ctx context.Context, db *store.DB, p playbook.Playbook) 
 	return func() tea.Msg {
 		steps, err := p.Resolve(ctx, db)
 		return playbookResolvedMsg{steps: steps, err: err}
-	}
-}
-
-// startBatchInstallCmd lanza en background la instalación conjunta de
-// toolNames vía internal/install.RunMulti, igual que startInstallCmd pero
-// para varias herramientas en una sola invocación de pacman (usado por 'I'
-// en modePlaybookDetail para instalar un playbook completo).
-func startBatchInstallCmd(toolNames []string, password string) tea.Cmd {
-	return func() tea.Msg {
-		events := make(chan install.Event, 64)
-		go install.RunMulti(context.Background(), toolNames, password, events)
-		return installStartedMsg{events: events}
 	}
 }

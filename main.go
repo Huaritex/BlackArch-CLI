@@ -1,10 +1,8 @@
 package main
 
 import (
-	"fmt"
 	"os"
-
-	"github.com/charmbracelet/lipgloss"
+	"runtime/debug"
 
 	"github.com/huaritex/blackarch-cli/cmd"
 )
@@ -16,13 +14,28 @@ var (
 	commit  = "none"
 )
 
-var errorStyle = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("#FF5555"))
-
 func main() {
-	cmd.SetVersion(version, commit)
+	revision := commit
+	if revision == "none" {
+		if info, ok := debug.ReadBuildInfo(); ok {
+			dirty := false
+			for _, setting := range info.Settings {
+				switch setting.Key {
+				case "vcs.revision":
+					revision = setting.Value
+				case "vcs.modified":
+					dirty = setting.Value == "true"
+				}
+			}
+			if dirty && revision != "none" {
+				revision += "+dirty"
+			}
+		}
+	}
+	cmd.SetVersion(version, revision)
 
 	if err := cmd.Execute(); err != nil {
-		fmt.Fprintln(os.Stderr, errorStyle.Render("Error: "+err.Error()))
+		cmd.WriteError(os.Stderr, err)
 		os.Exit(1)
 	}
 }
