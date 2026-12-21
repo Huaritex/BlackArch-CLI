@@ -13,7 +13,7 @@ func TestWriteJSONEscapesC1AndBidi(t *testing.T) {
 	c := &cobra.Command{}
 	var buf bytes.Buffer
 	c.SetOut(&buf)
-	in := map[string]string{"t": "a\u009b31m‮b​c\x1b[2J"}
+	in := map[string]string{"t": "a\u009b31m\u202eb\u200bc\x1b[2J"}
 	if err := writeJSON(c, in); err != nil {
 		t.Fatal(err)
 	}

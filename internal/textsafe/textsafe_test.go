@@ -21,9 +21,9 @@ func TestSanitize(t *testing.T) {
 }
 
 func TestSanitizeStripsBidiAndZeroWidth(t *testing.T) {
-	in := "admin‮ txt.exe​⁦x⁩\ufeff ok‍‌"
+	in := "admin\u202e txt.exe\u200b\u2066x\u2069\ufeff ok\u200d\u200c"
 	got := Sanitize(in)
-	want := "admin txt.exex ok‍‌"
+	want := "admin txt.exex ok\u200d\u200c"
 	if got != want {
 		t.Fatalf("got %q want %q", got, want)
 	}
