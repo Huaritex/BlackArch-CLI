@@ -259,7 +259,7 @@ func Verify(ctx context.Context, path string) (Manifest, error) {
 			return Manifest{}, err
 		}
 		var record bytes.Buffer
-		var dest io.Writer = io.Discard
+		dest := io.Discard
 		if item.Kind == "pcap" {
 			if item.Bytes > maxDeclaration*2 {
 				_ = source.Close()
