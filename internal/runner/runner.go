@@ -6,7 +6,6 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -17,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/huaritex/blackarch-cli/internal/auditlog"
 	"github.com/huaritex/blackarch-cli/internal/engagement"
 	"github.com/huaritex/blackarch-cli/internal/input"
 )
@@ -71,28 +71,11 @@ type Runner struct {
 	AssumeYes bool
 }
 
-type audit struct{ file *os.File }
+type audit struct{ log *auditlog.Log }
 
 func (a audit) write(event Event) error {
 	event.Time = time.Now().UTC()
-	if err := json.NewEncoder(a.file).Encode(event); err != nil {
-		return fmt.Errorf("escribir auditoría: %w", err)
-	}
-	if err := a.file.Sync(); err != nil {
-		return fmt.Errorf("persistir auditoría: %w", err)
-	}
-	return nil
-}
-
-func openAudit(path string) (*os.File, error) {
-	if info, err := os.Lstat(path); err == nil {
-		if !info.Mode().IsRegular() || info.Mode().Perm()&0077 != 0 {
-			return nil, errors.New("audit.jsonl debe ser un archivo regular privado")
-		}
-	} else if !os.IsNotExist(err) {
-		return nil, err
-	}
-	return os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0600)
+	return a.log.Append(event)
 }
 
 // Run validates the complete target before creating processes, asks before every
@@ -119,7 +102,7 @@ func (r Runner) Run(ctx context.Context, dir, slug, target string, stdin io.Read
 			retErr = err
 		}
 	}()
-	auditFile, err := openAudit(filepath.Join(e.Dir, "audit.jsonl"))
+	auditFile, err := auditlog.Open(filepath.Join(e.Dir, "audit.jsonl"))
 	if err != nil {
 		return result, fmt.Errorf("abrir auditoría: %w", err)
 	}
@@ -128,7 +111,7 @@ func (r Runner) Run(ctx context.Context, dir, slug, target string, stdin io.Read
 			retErr = err
 		}
 	}()
-	logger := audit{file: auditFile}
+	logger := audit{log: auditFile}
 	idBytes := make([]byte, 12)
 	if _, err := rand.Read(idBytes); err != nil {
 		return result, err

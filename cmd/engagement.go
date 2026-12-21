@@ -3,7 +3,9 @@ package cmd
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 
+	"github.com/huaritex/blackarch-cli/internal/auditlog"
 	"github.com/huaritex/blackarch-cli/internal/engagement"
 	"github.com/spf13/cobra"
 )
@@ -56,7 +58,28 @@ func init() {
 		fmt.Fprintf(cmd.OutOrStdout(), "%s\nAlcance: %v\nExclusiones: %v\nAutorización: %s\n", e.Dir, e.Scope.Targets, e.Scope.Exclude, e.Authorization)
 		return nil
 	}}
-	parent.AddCommand(create, show)
+	verify := &cobra.Command{Use: "verify <directory>", Short: "Verifica la cadena de hashes de audit.jsonl", Long: "Comprueba que audit.jsonl no fue editado, reordenado ni tuvo líneas borradas o insertadas. El truncado de las últimas líneas solo se detecta anclando la huella (head) y el número de entradas fuera del equipo y pasándolas con --expect-head y --expect-entries. Las líneas de versiones anteriores sin cadena se cuentan como no verificables.", Args: cobra.ExactArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
+		e, err := engagement.Load(args[0])
+		if err != nil {
+			return err
+		}
+		head, _ := cmd.Flags().GetString("expect-head")
+		entries, _ := cmd.Flags().GetInt("expect-entries")
+		report, err := auditlog.Verify(filepath.Join(e.Dir, "audit.jsonl"), auditlog.Options{ExpectHead: head, ExpectEntries: entries})
+		if err != nil {
+			return fmt.Errorf("auditoría NO íntegra: %w", err)
+		}
+		if jsonOutput {
+			return writeJSON(cmd, report)
+		}
+		fmt.Fprintf(cmd.OutOrStdout(), "Auditoría íntegra: %d entradas (%d encadenadas, %d previas sin cadena)\nhead: %s\n", report.Entries, report.Chained, report.Legacy, report.Head)
+		return nil
+	}}
+	verify.Flags().String("expect-head", "", "huella head anotada antes (detecta truncado)")
+	verify.Flags().Int("expect-entries", 0, "número de entradas anotado antes (detecta truncado)")
+	auditCmd := &cobra.Command{Use: "audit", Short: "Integridad del registro de auditoría"}
+	auditCmd.AddCommand(verify)
+	parent.AddCommand(create, show, auditCmd)
 	parent.AddCommand(newEngagementEvidenceCommands()...)
 	rootCmd.AddCommand(parent)
 }

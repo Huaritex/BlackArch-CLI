@@ -90,6 +90,14 @@ redirección (`yes | blackarch-cli run ...`) se rechaza; para automatizar usa
 `--yes`, que confirma todos los pasos y queda registrado como
 `"confirmation":"yes_flag"` en `audit.jsonl` (los interactivos, `"interactive"`).
 
+`audit.jsonl` está encadenado por hash (cada línea lleva `seq` y el SHA-256 de la
+anterior). `blackarch-cli engagement audit verify ./lab` detecta ediciones,
+borrados, inserciones y reordenamientos. Limitación: el truncado de las últimas
+líneas, o editar solo la última, solo se detecta anclando fuera del equipo el
+`head` y el número de entradas que imprime `verify` y pasándolos después con
+`--expect-head` y `--expect-entries`. Si la cadena está rota, `run` se niega a
+continuar sobre ese engagement.
+
 El directorio padre debe existir; un engagement existente no se sobrescribe.
 Se crean `scope.json`, `AUTHORIZATION.md` y `artifacts/`, con directorios 0700
 y archivos 0600. La nota registra la autorización declarada por el operador.

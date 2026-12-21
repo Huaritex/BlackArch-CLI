@@ -30,3 +30,11 @@ Registro de lo que cada fase dejó fuera. Se revisa al final del plan.
 - [ ] `stdinIsTerminal` usa `ModeCharDevice`: `/dev/null` cuenta como terminal (termina en cancelación por EOF, sin riesgo). Valorar `golang.org/x/term`.
 - [ ] `--yes` aplica a todos los pasos sin límite; evaluar exigirlo junto a `--target` único o a un tope de pasos.
 - [ ] Otros comandos con confirmación (`install`, `playbooks --install`) no tienen la misma política de pipe/`--yes`.
+
+## F1.6 — auditoría encadenada
+- [ ] Sin ancla externa, el truncado de cola o editar solo la última línea no se detectan. Evaluar anclaje automático (firma ed25519 del head, que entra con F4, o sellado en `evidence`).
+- [ ] Una cadena rota bloquea `run` en ese engagement; falta un camino de recuperación documentado (p. ej. `audit seal` que archive el log roto y abra uno nuevo registrando el evento).
+- [ ] Las líneas previas a esta versión se cuentan como "sin cadena", no verificables.
+- [ ] Solo `run` escribe en `audit.jsonl`; otros eventos relevantes (init del engagement, `--allow-large-scope`, importaciones, exportaciones) aún no se auditan.
+- [ ] Verificación concurrente con una ejecución en curso no toma `.run.lock` (puede leer una línea a medio escribir y reportar truncado).
+- [ ] Test de CLI de punta a punta de `audit verify` (hoy solo manual + tests de paquete).
