@@ -29,13 +29,10 @@ func fakeProvider(t *testing.T, name, body string) string {
 func TestCLIProvidersUseStdinAndRestrictedArguments(t *testing.T) {
 	for _, provider := range []string{"claude", "codex"} {
 		t.Run(provider, func(t *testing.T) {
-			dir := fakeProvider(t, provider, "printf '%s\\n' \"$@\" > \"$ARGS_FILE\"\n/bin/cat > \"$INPUT_FILE\"\npwd > \"$CWD_FILE\"\nprintf 'hola mundo\\n'\n")
+			dir := fakeProvider(t, provider, "d=${0%/*}\nprintf '%s\\n' \"$@\" > \"$d/args\"\n/bin/cat > \"$d/input\"\npwd > \"$d/cwd\"\nprintf 'hola mundo\\n'\n")
 			argsFile := filepath.Join(dir, "args")
 			inputFile := filepath.Join(dir, "input")
 			cwdFile := filepath.Join(dir, "cwd")
-			t.Setenv("ARGS_FILE", argsFile)
-			t.Setenv("INPUT_FILE", inputFile)
-			t.Setenv("CWD_FILE", cwdFile)
 			const prompt = "$(touch escaped); --dangerously-bypass-approvals-and-sandbox"
 			tr := &Translator{Provider: provider}
 			got, err := tr.Chat(context.Background(), "traducir", prompt)
@@ -192,5 +189,22 @@ func TestOpenRouterErrorsDoNotExposeResponseBodies(t *testing.T) {
 				t.Fatalf("provider diagnostics leaked: %v", err)
 			}
 		})
+	}
+}
+
+func TestCLIProviderDoesNotInheritSecrets(t *testing.T) {
+	dir := fakeProvider(t, "claude", "printf '%s' \"$OPENROUTER_API_KEY|$GITHUB_TOKEN|$ANTHROPIC_API_KEY\" > \"${0%/*}/env\"\n/bin/cat >/dev/null\nprintf 'ok\\n'\n")
+	t.Setenv("OPENROUTER_API_KEY", "sk-or-secret")
+	t.Setenv("GITHUB_TOKEN", "ghp-secret")
+	t.Setenv("ANTHROPIC_API_KEY", "own-key")
+	if _, err := (&Translator{Provider: "claude"}).Chat(context.Background(), "x", "y"); err != nil {
+		t.Fatal(err)
+	}
+	got, err := os.ReadFile(filepath.Join(dir, "env"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != "||own-key" {
+		t.Fatalf("entorno del hijo = %q, quiero solo la clave del propio proveedor", got)
 	}
 }

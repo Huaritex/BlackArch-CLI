@@ -72,6 +72,7 @@ func callCLI(ctx context.Context, provider, systemPrompt, userPrompt string) (st
 	}
 	command := exec.CommandContext(ctx, path, cliArgs(provider)...)
 	command.Dir = dir
+	command.Env = providerEnv(os.Environ(), provider)
 	command.Stdin = bytes.NewReader(prompt)
 	command.WaitDelay = time.Second
 	var output cappedOutput
@@ -109,4 +110,48 @@ func (w *cappedOutput) Write(p []byte) (int, error) {
 	}
 	_, _ = w.Buffer.Write(p)
 	return n, nil
+}
+
+// Variables comunes que un CLI de proveedor necesita para arrancar.
+var envAllowExact = map[string]bool{
+	"PATH": true, "HOME": true, "USER": true, "LOGNAME": true, "SHELL": true,
+	"LANG": true, "LANGUAGE": true, "TERM": true, "TMPDIR": true, "TZ": true,
+	"HTTP_PROXY": true, "HTTPS_PROXY": true, "NO_PROXY": true, "ALL_PROXY": true,
+	"http_proxy": true, "https_proxy": true, "no_proxy": true, "all_proxy": true,
+	"SSL_CERT_FILE": true, "SSL_CERT_DIR": true, "NODE_EXTRA_CA_CERTS": true,
+}
+
+var envAllowCommonPrefix = []string{"LC_", "XDG_"}
+
+var envAllowProviderPrefix = map[string][]string{
+	"claude": {"ANTHROPIC_", "CLAUDE_"},
+	"codex":  {"OPENAI_", "CODEX_"},
+}
+
+// providerEnv filtra el entorno heredado por el subproceso del proveedor:
+// solo variables de arranque y las propias de ese proveedor. Así un CLI
+// comprometido o con prompt injection no ve OPENROUTER_API_KEY, GITHUB_TOKEN,
+// credenciales de nube ni las claves del otro proveedor.
+func providerEnv(environ []string, provider string) []string {
+	out := make([]string, 0, len(environ))
+	for _, kv := range environ {
+		name, _, ok := strings.Cut(kv, "=")
+		if !ok || name == "" {
+			continue
+		}
+		if envAllowExact[name] || hasAnyPrefix(name, envAllowCommonPrefix) ||
+			hasAnyPrefix(name, envAllowProviderPrefix[provider]) {
+			out = append(out, kv)
+		}
+	}
+	return out
+}
+
+func hasAnyPrefix(name string, prefixes []string) bool {
+	for _, p := range prefixes {
+		if strings.HasPrefix(name, p) {
+			return true
+		}
+	}
+	return false
 }
