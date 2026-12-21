@@ -50,6 +50,9 @@ type Event struct {
 	Command  []string  `json:"command,omitempty"`
 	Artifact string    `json:"artifact,omitempty"`
 	Error    string    `json:"error,omitempty"`
+	// Confirmation indica cómo se autorizó el paso: "interactive" (respuesta
+	// leída por el runner) o "yes_flag" (--yes, sin pregunta).
+	Confirmation string `json:"confirmation,omitempty"`
 }
 
 type Result struct {
@@ -63,6 +66,9 @@ type Result struct {
 type Runner struct {
 	Executor Executor
 	NoImport bool
+	// AssumeYes confirma cada paso sin preguntar (--yes). Queda registrado en
+	// la auditoría como confirmation=yes_flag.
+	AssumeYes bool
 }
 
 type audit struct{ file *os.File }
@@ -128,7 +134,11 @@ func (r Runner) Run(ctx context.Context, dir, slug, target string, stdin io.Read
 		return result, err
 	}
 	result = Result{RunID: hex.EncodeToString(idBytes), Artifacts: []string{}, Imports: []ImportOutcome{}}
-	event := Event{RunID: result.RunID, Playbook: slug, Target: target, Status: "started"}
+	confirmation := "interactive"
+	if r.AssumeYes {
+		confirmation = "yes_flag"
+	}
+	event := Event{RunID: result.RunID, Playbook: slug, Target: target, Status: "started", Confirmation: confirmation}
 	if err := logger.write(event); err != nil {
 		return result, err
 	}
@@ -155,15 +165,19 @@ func (r Runner) Run(ctx context.Context, dir, slug, target string, stdin io.Read
 		if err := ctx.Err(); err != nil {
 			return result, finish("cancelled", err)
 		}
-		fmt.Fprintf(stdout, "Paso %d/%d: %s\n¿Ejecutar? [y/N]: ", index+1, len(plan.Steps), strings.Join(event.Command, " "))
-		response, err := input.ReadLine(ctx, reader)
-		if err != nil {
-			return result, finish("cancelled", fmt.Errorf("%w: confirmación incompleta: %v", ErrCancelled, err))
-		}
-		switch strings.ToLower(strings.TrimSpace(response)) {
-		case "y", "yes", "s", "si":
-		default:
-			return result, finish("cancelled", ErrCancelled)
+		if r.AssumeYes {
+			fmt.Fprintf(stdout, "Paso %d/%d: %s\n(confirmado con --yes)\n", index+1, len(plan.Steps), strings.Join(event.Command, " "))
+		} else {
+			fmt.Fprintf(stdout, "Paso %d/%d: %s\n¿Ejecutar? [y/N]: ", index+1, len(plan.Steps), strings.Join(event.Command, " "))
+			response, err := input.ReadLine(ctx, reader)
+			if err != nil {
+				return result, finish("cancelled", fmt.Errorf("%w: confirmación incompleta: %v", ErrCancelled, err))
+			}
+			switch strings.ToLower(strings.TrimSpace(response)) {
+			case "y", "yes", "s", "si":
+			default:
+				return result, finish("cancelled", ErrCancelled)
+			}
 		}
 		// Recheck the files after waiting for human input. A changed scope requires
 		// a new invocation and fresh confirmation, never implicit widening.

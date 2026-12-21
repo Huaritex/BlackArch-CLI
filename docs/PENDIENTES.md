@@ -24,3 +24,9 @@ Registro de lo que cada fase dejó fuera. Se revisa al final del plan.
 - [ ] Engagements existentes con alcance > /16 o > /112 (p. ej. IPv6 /64) dejan de cargar; no hay comando de migración. Evaluar `engagement migrate` o un mensaje más guiado en `Load`.
 - [ ] El override se registra en `scope.json` y `AUTHORIZATION.md`, pero aún no en `audit.jsonl` (entra con F1.6).
 - [ ] `evidencebundle` valida el scope del manifiesto con `Validate()`: un bundle viejo con alcance grande no verifica; decidir si el verificador debe aceptarlo.
+
+## F1.5 — confirmación y `--yes`
+- [ ] Camino interactivo real en TTY (pty) no probado por CLI; cubierto por tests de paquete y por la comprobación de pipe/`--yes` con nmap falso.
+- [ ] `stdinIsTerminal` usa `ModeCharDevice`: `/dev/null` cuenta como terminal (termina en cancelación por EOF, sin riesgo). Valorar `golang.org/x/term`.
+- [ ] `--yes` aplica a todos los pasos sin límite; evaluar exigirlo junto a `--target` único o a un tope de pasos.
+- [ ] Otros comandos con confirmación (`install`, `playbooks --install`) no tienen la misma política de pipe/`--yes`.

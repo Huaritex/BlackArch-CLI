@@ -3,6 +3,7 @@ package cmd
 import (
 	"fmt"
 	"io"
+	"os"
 
 	"github.com/huaritex/blackarch-cli/internal/runner"
 	"github.com/huaritex/blackarch-cli/internal/textsafe"
@@ -24,7 +25,11 @@ func init() {
 			return previewRun(cmd, dir, args[0], target)
 		}
 		noImport, _ := cmd.Flags().GetBool("no-import")
-		result, err := (runner.Runner{NoImport: noImport}).Run(cmd.Context(), dir, args[0], target, cmd.InOrStdin(), cmd.OutOrStdout(), cmd.ErrOrStderr())
+		assumeYes, _ := cmd.Flags().GetBool("yes")
+		if !assumeYes && !stdinIsTerminal(cmd.InOrStdin()) {
+			return fmt.Errorf("stdin no es una terminal: las confirmaciones por tubería o redirección no se aceptan; use --yes para confirmar todos los pasos sin preguntar (queda registrado en la auditoría)")
+		}
+		result, err := (runner.Runner{NoImport: noImport, AssumeYes: assumeYes}).Run(cmd.Context(), dir, args[0], target, cmd.InOrStdin(), cmd.OutOrStdout(), cmd.ErrOrStderr())
 		if err != nil {
 			return err
 		}
@@ -33,9 +38,22 @@ func init() {
 	}}
 	command.Flags().Bool("dry-run", false, "valida alcance y muestra el plan sin ejecutar ni escribir archivos (admite --json)")
 	command.Flags().Bool("no-import", false, "no importa automáticamente el XML de los pasos exitosos a la colección de hallazgos")
+	command.Flags().Bool("yes", false, "confirma todos los pasos sin preguntar; obligatorio si stdin no es una terminal. Se registra como confirmation=yes_flag en audit.jsonl")
 	command.Flags().String("engagement", "", "directorio del engagement")
 	command.Flags().String("target", "", "IP/CIDR literal contenido completamente en el alcance")
 	rootCmd.AddCommand(command)
+}
+
+// stdinIsTerminal reporta si la entrada es un dispositivo de caracteres. Un
+// lector que no es *os.File (tests, wrappers) se trata como interactivo: el
+// llamador que lo inyecta decide qué entrega.
+func stdinIsTerminal(r io.Reader) bool {
+	f, ok := r.(*os.File)
+	if !ok {
+		return true
+	}
+	info, err := f.Stat()
+	return err == nil && info.Mode()&os.ModeCharDevice != 0
 }
 
 func previewRun(cmd *cobra.Command, dir, slug, target string) error {

@@ -198,3 +198,34 @@ func TestRunIPv6AndContext(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestRunAssumeYesSkipsPromptAndAuditsConfirmation(t *testing.T) {
+	dir := fixture(t)
+	fake := &fakeExecutor{}
+	var output bytes.Buffer
+	// stdin vacío: con --yes no debe leerse.
+	result, err := (Runner{Executor: fake, NoImport: true, AssumeYes: true}).Run(context.Background(), dir, "nmap-recon", "192.0.2.1", strings.NewReader(""), &output, &output)
+	if err != nil || len(result.Artifacts) != 2 || len(fake.calls) != 2 {
+		t.Fatalf("err=%v result=%+v calls=%d", err, result, len(fake.calls))
+	}
+	if strings.Contains(output.String(), "¿Ejecutar?") {
+		t.Fatalf("no debe preguntar con --yes: %s", output.String())
+	}
+	for _, e := range events(t, dir) {
+		if e.Confirmation != "yes_flag" {
+			t.Fatalf("evento sin confirmation=yes_flag: %+v", e)
+		}
+	}
+}
+
+func TestRunInteractiveAuditsConfirmation(t *testing.T) {
+	dir := fixture(t)
+	if _, err := (Runner{Executor: &fakeExecutor{}, NoImport: true}).Run(context.Background(), dir, "nmap-recon", "192.0.2.1", strings.NewReader("y\ny\n"), io.Discard, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range events(t, dir) {
+		if e.Confirmation != "interactive" {
+			t.Fatalf("esperaba interactive: %+v", e)
+		}
+	}
+}

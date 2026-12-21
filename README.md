@@ -85,6 +85,11 @@ blackarch-cli engagement show ./lab
 blackarch-cli run nmap-recon --engagement ./lab --target 192.0.2.10
 ```
 
+`run` pregunta cada paso en una terminal. Si stdin es una tubería o
+redirección (`yes | blackarch-cli run ...`) se rechaza; para automatizar usa
+`--yes`, que confirma todos los pasos y queda registrado como
+`"confirmation":"yes_flag"` en `audit.jsonl` (los interactivos, `"interactive"`).
+
 El directorio padre debe existir; un engagement existente no se sobrescribe.
 Se crean `scope.json`, `AUTHORIZATION.md` y `artifacts/`, con directorios 0700
 y archivos 0600. La nota registra la autorización declarada por el operador.
