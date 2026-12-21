@@ -1,0 +1,37 @@
+name: Fuzz nocturno
+
+on:
+  schedule:
+    - cron: '17 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Ejecuta cada target Fuzz del repositorio por un tiempo acotado. Si todavía no
+# existen targets (F0.5 prepara el job; los targets llegan en la fase 8), el
+# job termina sin error.
+jobs:
+  fuzz:
+    name: go test -fuzz
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Fuzz (30 s por target)
+        run: |
+          set -eu
+          found=0
+          for pkg in $(go list ./...); do
+            dir=$(go list -f '{{.Dir}}' "$pkg")
+            for target in $(grep -hoE '^func (Fuzz[A-Za-z0-9_]*)' "$dir"/*_test.go 2>/dev/null | awk '{print $2}'); do
+              found=1
+              echo "::group::$pkg $target"
+              go test "$pkg" -run '^$' -fuzz "^${target}\$" -fuzztime 30s
+              echo "::endgroup::"
+            done
+          done
+          [ "$found" = 1 ] || echo "Sin targets Fuzz todavía."
