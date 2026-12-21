@@ -3,9 +3,7 @@ package cmd
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"fmt"
-	"io"
 	"os"
 	"strconv"
 	"strings"
@@ -116,28 +114,9 @@ var changeLabels = map[string]string{
 	findings.ChangeOther:         "otro cambio de estado",
 }
 
-// writeJSONEscapingC1 is writeJSON for untrusted scan data. encoding/json writes
-// U+0080-U+009F raw (C1 controls, valid in XML and dangerous in terminals), so
-// they are escaped here. Only string contents can hold them, and the escape is
-// valid JSON that decodes to the same text.
-func writeJSONEscapingC1(cmd *cobra.Command, value any) error {
-	var buffer bytes.Buffer
-	enc := json.NewEncoder(&buffer)
-	enc.SetIndent("", "  ")
-	if err := enc.Encode(value); err != nil {
-		return err
-	}
-	var out strings.Builder
-	for _, r := range buffer.String() {
-		if r >= 0x80 && r <= 0x9f {
-			fmt.Fprintf(&out, `\u%04x`, r)
-			continue
-		}
-		out.WriteRune(r)
-	}
-	_, err := io.WriteString(cmd.OutOrStdout(), out.String())
-	return err
-}
+// writeJSONEscapingC1 se mantiene por claridad en datos de escaneo; writeJSON
+// ya escapa C1 y bidi para toda salida --json.
+func writeJSONEscapingC1(cmd *cobra.Command, value any) error { return writeJSON(cmd, value) }
 
 // safeCell neutralizes terminal control sequences from untrusted scan data
 // before it is shown. Controls are dropped, not replaced.

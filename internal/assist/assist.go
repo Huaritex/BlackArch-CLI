@@ -9,6 +9,7 @@ import (
 
 	"github.com/huaritex/blackarch-cli/internal/query"
 	"github.com/huaritex/blackarch-cli/internal/store"
+	"github.com/huaritex/blackarch-cli/internal/textsafe"
 	"github.com/huaritex/blackarch-cli/internal/translate"
 )
 
@@ -142,7 +143,7 @@ func (r *Recommender) Recommend(ctx context.Context, rawQuery string) ([]Recomme
 		if !ok {
 			continue
 		}
-		recs = append(recs, Recommendation{Tool: tool, Reason: strings.TrimSpace(p.Reason)})
+		recs = append(recs, Recommendation{Tool: tool, Reason: strings.TrimSpace(textsafe.Sanitize(p.Reason))})
 		if len(recs) >= maxResults {
 			break
 		}

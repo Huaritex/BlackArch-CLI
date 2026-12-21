@@ -19,3 +19,12 @@ func TestSanitize(t *testing.T) {
 		}
 	}
 }
+
+func TestSanitizeStripsBidiAndZeroWidth(t *testing.T) {
+	in := "admin‮ txt.exe​⁦x⁩\ufeff ok‍‌"
+	got := Sanitize(in)
+	want := "admin txt.exex ok‍‌"
+	if got != want {
+		t.Fatalf("got %q want %q", got, want)
+	}
+}

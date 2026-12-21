@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/huaritex/blackarch-cli/internal/store"
+	"github.com/huaritex/blackarch-cli/internal/textsafe"
 )
 
 // defaultModel es el modelo de OpenRouter usado si OPENROUTER_MODEL no está
@@ -107,13 +108,15 @@ func (t *Translator) Translate(ctx context.Context, text, targetLang string) (st
 		if cached, ok, err := t.DB.GetCachedTranslation(ctx, hash, targetLang); err != nil {
 			return "", fmt.Errorf("translate: consultar cache: %w", err)
 		} else if ok {
-			return cached, nil
+			return textsafe.Sanitize(cached), nil
 		}
 	}
 	translated, err := t.Chat(ctx, fmt.Sprintf(systemPromptTemplate, targetLang), text)
 	if err != nil {
 		return "", err
 	}
+	// La salida del modelo es no confiable: se sanea antes de cachear y mostrar.
+	translated = textsafe.Sanitize(translated)
 	if t.DB != nil {
 		if err := t.DB.SaveCachedTranslation(ctx, store.CachedTranslation{
 			ContentHash: hash, OriginalText: text, TranslatedText: translated, Lang: targetLang,

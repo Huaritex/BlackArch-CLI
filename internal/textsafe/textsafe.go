@@ -24,12 +24,26 @@ func Sanitize(s string) string {
 			b.WriteRune(r)
 		case r == '\r':
 			// descartado: permite sobrescribir la línea visible
-		case unicode.IsControl(r):
+		case unicode.IsControl(r), IsInvisible(r):
 		default:
 			b.WriteRune(r)
 		}
 	}
 	return b.String()
+}
+
+// IsInvisible reporta caracteres de formato que no se ven pero reordenan o
+// disfrazan texto (Trojan Source): marcas y overrides bidi, aislamientos,
+// espacio de ancho cero, word joiner y BOM. ZWJ/ZWNJ se conservan porque
+// forman parte de emoji y de escrituras como la persa.
+func IsInvisible(r rune) bool {
+	switch {
+	case r == 0x200b, r == 0x200e, r == 0x200f, r == 0x061c, r == 0x2060, r == 0xfeff:
+		return true
+	case r >= 0x202a && r <= 0x202e, r >= 0x2066 && r <= 0x2069:
+		return true
+	}
+	return false
 }
 
 // skipEscape devuelve el índice del último rune de la secuencia que empieza
