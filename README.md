@@ -6,7 +6,7 @@ offline y operaciones de instalación mediante pacman.
 
 ## Requisitos
 
-- Go **1.25.0 o superior** para compilar; Linux amd64 o arm64.
+- Go **1.26.0 o superior** para compilar; Linux amd64 o arm64.
 - Pacman y sudo para instalar paquetes en Arch/BlackArch. Consultar el
   catálogo y usar engagements/reportes no requiere pacman.
 - Nmap para ejecutar `nmap-recon`.
@@ -299,7 +299,7 @@ make lint
 CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -o bin/blackarch-cli-arm64 .
 ```
 
-La CI prueba Go 1.25 y 1.27, race/vet/lint, y compila Linux amd64/arm64 sin
+La CI prueba Go 1.26 y 1.27, race/vet/lint/govulncheck, y compila Linux amd64/arm64 sin
 cgo. Los tests usan ejecutables falsos, fixtures y servidores HTTP locales:
 no instalan paquetes, no escanean objetivos ni llaman a proveedores IA reales.
 
@@ -316,7 +316,7 @@ no instalan paquetes, no escanean objetivos ni llaman a proveedores IA reales.
 
 ## Licencia
 
-Por definir.
+Apache-2.0. Ver [LICENSE](LICENSE).
 
 ### Fichas de capacidades
 

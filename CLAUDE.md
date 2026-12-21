@@ -143,7 +143,7 @@ con objetivos literales IP/CIDR, confirmación por paso y auditoría persistida;
 `findings` importa nmap XML y genera Markdown; `theme` comparte paleta CLI/TUI.
 
 `catalog.CatalogSource` y `install.PackageManager` separan origen y gestor.
-Go mínimo 1.25.0; CI compila Linux amd64/arm64 con CGO_ENABLED=0.
+Go mínimo 1.26.0; CI compila Linux amd64/arm64 con CGO_ENABLED=0.
 `--json` es salida estructurada de comandos no interactivos. Los errores
 retornan estado fallido; los comandos no deben imprimir éxito para un error.
 La instalación TUI cede la terminal con tea.ExecProcess y no recoge contraseñas.
