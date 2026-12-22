@@ -4,6 +4,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 	"unicode"
 
 	"github.com/huaritex/blackarch-cli/internal/textsafe"
@@ -20,6 +21,10 @@ func TestCharacterReferencesCannotInjectControls(t *testing.T) {
 		"a &#0000027;[8m b",
 		"a &#2&#27;7; b",
 		"a &#x202e;txt &#8238; &rlm; &NoBreak; b",
+		"a &#27[8m b `&#x1b[8m` ~~&#27[8m~~ **&#27[8m**",
+		"a &#x10000001b;[8m b &#4294967323;[8m c",
+		"a &#2\nb &#7",
+		"<div>&#27[8m</div>\n\n<span>&#27</span> x",
 		"[l&#27;x](http://x/)\n\n# t&#27;t\n\n| a |\n|---|\n| &#27;[31m |\n\n> &#27;c",
 	}
 	for name, render := range map[string]func(string, int) (string, error){"plain": PlainMarkdown, "color": Markdown} {
@@ -39,6 +44,16 @@ func TestCharacterReferencesCannotInjectControls(t *testing.T) {
 				t.Errorf("%s %q: salida con control: %q", name, in, rest)
 			}
 		}
+	}
+}
+
+// Referencias anidadas no pueden costar una pasada por nivel.
+func TestNestedReferencesAreNeutralizedInOnePass(t *testing.T) {
+	in := strings.Repeat("&#2", 100_000) + strings.Repeat("&#27;7;", 100_000)
+	start := time.Now()
+	neutralizeReferences(in)
+	if elapsed := time.Since(start); elapsed > 2*time.Second {
+		t.Fatalf("tardó %s", elapsed)
 	}
 }
 

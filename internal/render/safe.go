@@ -9,28 +9,33 @@ import (
 )
 
 var (
-	charReference = regexp.MustCompile(`&(#[0-9]+|#[xX][0-9a-fA-F]+|[a-zA-Z][a-zA-Z0-9]*);`)
+	// Misma gramática que html.UnescapeString, que es quien decodifica en
+	// Glamour: en las numéricas el ";" es opcional.
+	charReference = regexp.MustCompile(`&(#[0-9]+;?|#[xX][0-9a-fA-F]+;?|[a-zA-Z][a-zA-Z0-9]*;)`)
 	sgrSequence   = regexp.MustCompile("\x1b\\[[0-9;]*m")
 )
 
-// neutralizeReferences resuelve antes que goldmark las referencias de carácter
-// que decodificarían a un control o a un invisible: el texto llega saneado,
-// pero "&#27;" solo se convierte en ESC al renderizar. Repite porque quitar
-// una puede formar otra ("&#2&#27;7;").
+// neutralizeReferences sustituye las referencias de carácter que Glamour
+// decodificaría a un control o a un invisible: el texto llega saneado, pero
+// "&#27" solo se convierte en ESC al renderizar. El sustituto nunca es vacío,
+// así que quitar una referencia no puede formar otra y basta una pasada.
 func neutralizeReferences(s string) string {
-	for {
-		out := charReference.ReplaceAllStringFunc(s, func(ref string) string {
-			decoded := html.UnescapeString(ref)
-			if clean := textsafe.Sanitize(decoded); clean != decoded {
-				return clean
-			}
-			return ref
-		})
-		if out == s {
-			return out
+	return charReference.ReplaceAllStringFunc(s, func(ref string) string {
+		probe := ref
+		// UnescapeString ignora "&#2" si no hay nada detrás.
+		if !strings.HasSuffix(probe, ";") {
+			probe += ";"
 		}
-		s = out
-	}
+		decoded := html.UnescapeString(probe)
+		clean := textsafe.Sanitize(decoded)
+		switch {
+		case clean == decoded:
+			return ref
+		case clean == "":
+			return "\uFFFD"
+		}
+		return clean
+	})
 }
 
 // onlyStyles deja pasar de la salida de Glamour solo las secuencias de color y
