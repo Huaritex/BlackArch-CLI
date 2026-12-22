@@ -8,9 +8,9 @@ on:
 permissions:
   contents: read
 
-# Ejecuta cada target Fuzz del repositorio por un tiempo acotado. Si todavía no
-# existen targets (F0.5 prepara el job; los targets llegan en la fase 8), el
-# job termina sin error.
+# Descubre y ejecuta cada target Fuzz del repositorio (funciones FuzzXxx en
+# cualquier *_test.go, p. ej. *_fuzz_test.go) por un tiempo acotado. Si no
+# existe ninguno, el job termina sin error.
 jobs:
   fuzz:
     name: go test -fuzz
