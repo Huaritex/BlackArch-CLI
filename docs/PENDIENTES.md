@@ -3,10 +3,10 @@
 Registro de lo que cada fase dejó fuera. Se revisa al final del plan.
 
 ## F1.1 / F1.2 — saneo de salida (2465631)
-- [ ] Tests específicos de `translate` (saneo antes de cachear y al leer cache) y de `assist` (motivo saneado) con proveedor falso.
+- [x] Tests de `translate` (saneo antes de cachear y al leer cache) y de punta a punta de `ask`, `translate` y `search` con texto hostil.
 - [ ] Auditar una por una las salidas de texto de los demás comandos (`compare`, `show`, `favorites`, `feedback`, etc.) para confirmar que ninguna imprime texto externo sin `textsafe`.
-- [ ] `search` con datos hostiles: cubierto solo por el saneo al importar el catálogo; falta test de punta a punta.
-- [ ] `show` ignora `NO_COLOR` (`internal/render/render.go:22`).
+- [x] `search` y `ask` imprimían categoría y descripción sin sanear si la base no venía de la importación; ahora se sanea al leer de `store`.
+- [x] `show` respeta `NO_COLOR` (resuelto en F6).
 
 ## Abiertos del informe (fases siguientes)
 - [ ] Limpieza de rutas personales en `docs/evaluacion-tecnica.md`.

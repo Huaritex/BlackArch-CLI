@@ -127,6 +127,7 @@ func (db *DB) matchTools(ctx context.Context, raw string, category string) ([]To
 		if err := rows.Scan(&t.Name, &t.Version, &t.Description, &t.Category, &t.Homepage, &t.Origin); err != nil {
 			return nil, fmt.Errorf("store: leer resultado de búsqueda: %w", err)
 		}
+		t.sanitize()
 		tools = append(tools, t)
 	}
 	if err := rows.Err(); err != nil {

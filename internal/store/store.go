@@ -12,6 +12,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/huaritex/blackarch-cli/internal/textsafe"
 	_ "modernc.org/sqlite"
 )
 
@@ -573,6 +574,7 @@ func (db *DB) SearchAny(ctx context.Context, terms []string, category string, li
 		if err := rows.Scan(&t.Name, &t.Version, &t.Description, &t.Category, &t.Homepage, &t.Origin); err != nil {
 			return nil, fmt.Errorf("store: leer resultado de búsqueda (any): %w", err)
 		}
+		t.sanitize()
 		tools = append(tools, t)
 	}
 	if err := rows.Err(); err != nil {
@@ -619,6 +621,7 @@ func (db *DB) ListCategories(ctx context.Context) ([]Category, error) {
 		if err := rows.Scan(&c.Name, &c.ToolCount); err != nil {
 			return nil, fmt.Errorf("store: leer category: %w", err)
 		}
+		c.Name = textsafe.Sanitize(c.Name)
 		categories = append(categories, c)
 	}
 	if err := rows.Err(); err != nil {
@@ -640,6 +643,7 @@ func (db *DB) GetTool(ctx context.Context, name string) (Tool, error) {
 	if errors.Is(err, sql.ErrNoRows) {
 		return Tool{}, fmt.Errorf("store: %q: %w", name, ErrToolNotFound)
 	}
+	t.sanitize()
 	if err != nil {
 		return Tool{}, fmt.Errorf("store: obtener tool %q: %w", name, err)
 	}
@@ -667,6 +671,7 @@ func (db *DB) ListToolsByCategory(ctx context.Context, category string) ([]Tool,
 		if err := rows.Scan(&t.Name, &t.Version, &t.Description, &t.Category, &t.Homepage, &t.Origin); err != nil {
 			return nil, fmt.Errorf("store: leer tool de categoría %q: %w", category, err)
 		}
+		t.sanitize()
 		tools = append(tools, t)
 	}
 	if err := rows.Err(); err != nil {
@@ -742,6 +747,7 @@ func (db *DB) ListFavoriteTools(ctx context.Context) ([]Tool, error) {
 		if err := rows.Scan(&t.Name, &t.Version, &t.Description, &t.Category, &t.Homepage, &t.Origin); err != nil {
 			return nil, fmt.Errorf("store: leer herramienta favorita: %w", err)
 		}
+		t.sanitize()
 		tools = append(tools, t)
 	}
 	if err := rows.Err(); err != nil {
@@ -932,7 +938,16 @@ func (db *DB) ListTools(ctx context.Context) ([]Tool, error) {
 		if err := rows.Scan(&t.Name, &t.Version, &t.Description, &t.Category, &t.Homepage, &t.Origin); err != nil {
 			return nil, err
 		}
+		t.sanitize()
 		tools = append(tools, t)
 	}
 	return tools, rows.Err()
+}
+
+// sanitize limpia lo leído de la base: es un archivo local que puede no haber
+// pasado por el saneo de la importación, y su texto llega a la terminal.
+func (t *Tool) sanitize() {
+	for _, field := range []*string{&t.Name, &t.Version, &t.Description, &t.Category, &t.Homepage, &t.Origin} {
+		*field = textsafe.Sanitize(*field)
+	}
 }

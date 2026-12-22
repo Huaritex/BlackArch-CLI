@@ -36,6 +36,7 @@ func (db *DB) SaveSemanticIndex(ctx context.Context, index SemanticIndex, expect
 		if err := rows.Scan(&tool.Name, &tool.Description, &tool.Category); err != nil {
 			return err
 		}
+		tool.sanitize()
 		if i >= len(expected) || tool.Name != expected[i].Name ||
 			tool.Description != expected[i].Description || tool.Category != expected[i].Category {
 			return errors.New("cambió el catálogo durante la construcción")
