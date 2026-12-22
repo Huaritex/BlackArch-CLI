@@ -137,6 +137,9 @@ type Options struct {
 // maxReadTotal acota la memoria de Read (verify sí procesa en streaming).
 const maxReadTotal = 64 << 20
 
+// ErrTooLarge indica que el registro es válido pero Read no lo carga.
+var ErrTooLarge = errors.New("el registro supera 64 MiB y no se puede listar; compruébelo con audit verify")
+
 // Verify comprueba la cadena completa del archivo.
 func Verify(path string, opts Options) (Report, error) { return verify(path, opts, nil) }
 
@@ -157,7 +160,7 @@ func Read(path string) (Report, [][]byte, error) {
 		return rep, nil, err
 	}
 	if tooBig {
-		return rep, nil, fmt.Errorf("el registro supera %d MiB: use audit verify o filtre antes", maxReadTotal>>20)
+		return rep, nil, ErrTooLarge
 	}
 	return rep, lines, nil
 }

@@ -101,6 +101,9 @@ type ScanState struct {
 	Evidence Evidence
 	HasState bool
 	Record   ScanRecord
+	// collapsed lista las IP cuyos puertos nmap solo resumió en <extraports>.
+	// Se deriva del XML en cada lectura; no forma parte del índice.
+	collapsed []string
 }
 
 type stateIndexFile struct {

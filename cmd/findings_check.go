@@ -17,8 +17,9 @@ func newFindingsCheckCommand() *cobra.Command {
 		Long: "Compara el inventario vigente (findings assets) con la lista permitida y falla (código 1) si hay\n" +
 			"puertos abiertos fuera de ella. Gramática de --allow-ports: 22,80/tcp,8000-8100,53/udp; \"none\" = ninguno.\n" +
 			"Los puertos de estado indeterminado se informan aparte: no son infracción ni quedan como limpios.\n" +
-			"La lista es global (no por host). Un inventario vacío es un error, no un resultado limpio; --strict\n" +
-			"también falla con puertos indeterminados o escaneos sin estado omitidos.",
+			"La lista es global (no por host). Sin ningún puerto examinado (inventario vacío o solo -sn) es un\n" +
+			"error. --strict también falla con puertos indeterminados, hosts sin datos de puertos o escaneos sin\n" +
+			"estado. Un puerto visto abierto sigue contando hasta que un escaneo lo informe cerrado uno a uno.",
 		Example: "  blackarch-cli findings check --engagement ./acme --allow-ports 22,443",
 		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -43,8 +44,8 @@ func newFindingsCheckCommand() *cobra.Command {
 			switch {
 			case len(report.Unexpected) > 0:
 				failure = fmt.Errorf("%d puertos abiertos fuera de la lista permitida", len(report.Unexpected))
-			case strict && (report.Indeterminate > 0 || report.SkippedLegacy > 0):
-				failure = fmt.Errorf("resultado incompleto (--strict): %d puertos indeterminados, %d escaneos sin estado omitidos", report.Indeterminate, report.SkippedLegacy)
+			case strict && (report.Indeterminate > 0 || report.SkippedLegacy > 0 || report.UnexaminedHosts > 0):
+				failure = fmt.Errorf("resultado incompleto (--strict): %d puertos indeterminados, %d hosts sin datos de puertos, %d escaneos sin estado omitidos", report.Indeterminate, report.UnexaminedHosts, report.SkippedLegacy)
 			}
 			if jsonOutput {
 				if err := writeJSONEscapingC1(cmd, report); err != nil {
@@ -56,18 +57,25 @@ func newFindingsCheckCommand() *cobra.Command {
 			if len(report.Unexpected) > 0 {
 				rows := make([][]string, 0, len(report.Unexpected))
 				for _, item := range report.Unexpected {
-					rows = append(rows, []string{safeCell(item.Host, 64), fmt.Sprintf("%d/%s", item.Port, safeCell(item.Protocol, 8)), serviceLabels(item.Services), describeScanRef(item.Observed)})
+					evidence := describeScanRef(item.Observed)
+					if item.Stale {
+						evidence += " (no re-observado en el último escaneo del host)"
+					}
+					rows = append(rows, []string{safeCell(item.Host, 64), fmt.Sprintf("%d/%s", item.Port, safeCell(item.Protocol, 8)), serviceLabels(item.Services), evidence})
 				}
 				fmt.Fprintln(out, newTable([]string{"HOST", "PUERTO", "SERVICIO", "EVIDENCIA"}, rows))
 			}
 			fmt.Fprintf(out, "Puertos abiertos revisados: %d. Fuera de la lista: %d. Indeterminados (no verificables): %d.\n", report.OpenChecked, len(report.Unexpected), report.Indeterminate)
+			if report.UnexaminedHosts > 0 {
+				fmt.Fprintf(out, "Aviso: %d hosts sin ningún dato de puertos (¿solo descubrimiento?): no están comprobados.\n", report.UnexaminedHosts)
+			}
 			if report.SkippedLegacy > 0 {
 				fmt.Fprintf(out, "Aviso: %d escaneos archivados sin estado de puertos quedaron fuera (reimportalos con findings import).\n", report.SkippedLegacy)
 			}
 			return failure
 		},
 	}
-	check.Flags().Bool("strict", false, "falla también si hay puertos indeterminados o escaneos sin estado omitidos")
+	check.Flags().Bool("strict", false, "falla también si quedan puertos indeterminados, hosts sin datos de puertos o escaneos sin estado")
 	check.Flags().String("allow-ports", "", "puertos permitidos (obligatorio)")
 	return check
 }

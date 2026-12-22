@@ -35,7 +35,11 @@ type Host struct {
 		Address string `xml:"addr,attr" json:"address"`
 		Type    string `xml:"addrtype,attr" json:"type"`
 	} `xml:"address" json:"addresses"`
-	Ports     []Port `xml:"ports>port" json:"ports"`
+	Ports []Port `xml:"ports>port" json:"ports"`
+	// ExtraPorts son los puertos que nmap agrupa sin listarlos uno a uno.
+	ExtraPorts []struct {
+		State string `xml:"state,attr"`
+	} `xml:"ports>extraports" json:"-"`
 	Hostnames []struct {
 		Name string `xml:"name,attr" json:"-"`
 	} `xml:"hostnames>hostname" json:"-"`
@@ -158,4 +162,16 @@ func Markdown(s Scan, name string) string {
 	}
 	fmt.Fprintf(&b, "\nHosts importados: %d. Puertos abiertos: %d.\n", len(s.Hosts), count)
 	return b.String()
+}
+
+// collapsedExamined indica que nmap examinó puertos del host aunque solo los
+// resumió como cerrados o filtrados. "open|filtered" no cuenta: no descarta
+// exposición.
+func (h Host) collapsedExamined() bool {
+	for _, extra := range h.ExtraPorts {
+		if extra.State == "closed" || extra.State == "filtered" {
+			return true
+		}
+	}
+	return false
 }

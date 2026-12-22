@@ -84,6 +84,8 @@ type AssetsResult struct {
 	HostsWithoutOpenPorts       int     `json:"hosts_without_open_ports"`
 	SkippedLegacy               int     `json:"skipped_legacy"`
 	HostsWithIndeterminatePorts int     `json:"hosts_with_indeterminate_ports"`
+	// Solo para CheckExposure; no forman parte del inventario publicado.
+	examinedHosts, unexaminedHosts, ambiguousEndpoints int
 }
 
 // ListScans returns every archived scan in evidence order, the same order as
@@ -379,6 +381,7 @@ func Assets(ctx context.Context, dir string) (AssetsResult, error) {
 	}
 	observed := map[endpointKey][]assetObservation{}
 	listed := map[string]listing{}
+	examined := map[string]bool{}
 	for _, index := range sortChronologically(scans) {
 		if err := ctx.Err(); err != nil {
 			return result, err
@@ -391,7 +394,11 @@ func Assets(ctx context.Context, dir string) (AssetsResult, error) {
 		if err != nil {
 			return result, err
 		}
+		for _, ip := range state.collapsed {
+			examined[ip] = true
+		}
 		for key, view := range views {
+			examined[key.Host] = true
 			observed[key] = addAssetObservation(observed[key], assetObservation{view: view, scan: index}, scans)
 		}
 	}
@@ -420,6 +427,9 @@ func Assets(ctx context.Context, dir string) (AssetsResult, error) {
 			conflictsByHost[key.Host] = append(conflictsByHost[key.Host], port)
 			continue
 		}
+		if first.view.class == ClassAmbiguous {
+			result.ambiguousEndpoints++
+		}
 		if first.view.class == ClassOpen {
 			port := AssetPort{Protocol: key.Protocol, Port: key.Port, Services: first.view.services, ObservedIn: refOf(scans[first.scan])}
 			if len(candidates) > 1 {
@@ -432,6 +442,12 @@ func Assets(ctx context.Context, dir string) (AssetsResult, error) {
 	}
 	for ip, seen := range listed {
 		ports, conflicts := openByHost[ip], conflictsByHost[ip]
+		switch {
+		case examined[ip]:
+			result.examinedHosts++
+		case seen.status != "down":
+			result.unexaminedHosts++
+		}
 		if len(ports) == 0 && len(conflicts) == 0 {
 			result.HostsWithoutOpenPorts++
 			continue

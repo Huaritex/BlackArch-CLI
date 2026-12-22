@@ -96,7 +96,10 @@ Registro de lo que cada fase dejó fuera. Se revisa al final del plan.
 - [ ] `--audit` en `verify` exige el directorio del engagement; no compara contra un `head` impreso en papel (eso sigue siendo `audit verify --expect-head`).
 - [ ] `findings check` solo ve lo importado: un puerto que ningún escaneo cubrió no es "limpio"; no hay aviso de cobertura (qué hosts/puertos se escanearon).
 
-- [ ] `findings check` no ve los puertos `open|filtered`/`unfiltered` con una sola observación (típico en UDP): `findings assets` no los lista, así que no cuentan ni como indeterminados. `--strict` tampoco los detecta.
+- [x] `findings check` cuenta `open|filtered`/`unfiltered` como indeterminados y falla sin puertos examinados (`-sn`).
+- [ ] Los puertos que nmap resume en `<extraports>` no se conocen uno a uno: un puerto abierto antes y ahora cerrado sigue como infracción (marcado «no re-observado») hasta reescanearlo con detalle; los `open|filtered` resumidos junto a otros datos no se cuentan. Requiere parsear `scaninfo/@services` y guardarlo en el índice (cambia su formato).
+- [ ] `audit show` no permite acortar la tabla: el comando va completo (ancho grande); `--json` para procesarlo.
+- [ ] `evidence verify --audit` solo avisa de las líneas sin cadena; para cubrirlas haría falta anclar un resumen de todo el prefijo.
 - [ ] `doctor` como chequeo defensivo y la ingesta de logs se ofrecieron para F7 y no se implementaron.
 
 ## F8 — calidad

@@ -80,6 +80,12 @@ func newEngagementEvidenceCommands() []*cobra.Command {
 		Use: "verify <paquete.zip>", Short: "Comprueba las huellas del paquete sin extraer archivos",
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
+			// "Se pidió comprobar" lo decide la presencia del flag: un --audit
+			// vacío (variable sin definir) no debe saltarse la comprobación.
+			auditDir, _ := cmd.Flags().GetString("audit")
+			if cmd.Flags().Changed("audit") && auditDir == "" {
+				return fmt.Errorf("--audit requiere el directorio del engagement")
+			}
 			opts := evidencebundle.Options{}
 			opts.RequireSignature, _ = cmd.Flags().GetBool("require-signature")
 			if pubPath, _ := cmd.Flags().GetString("pubkey"); pubPath != "" {
@@ -93,8 +99,8 @@ func newEngagementEvidenceCommands() []*cobra.Command {
 			if err != nil {
 				return err
 			}
-			auditNote := ""
-			if auditDir, _ := cmd.Flags().GetString("audit"); auditDir != "" {
+			auditNote, auditLegacy := "", 0
+			if auditDir != "" {
 				if res.Manifest.Audit == nil {
 					return fmt.Errorf("el paquete no trae ancla de auditoría que comparar")
 				}
@@ -107,9 +113,12 @@ func newEngagementEvidenceCommands() []*cobra.Command {
 					return fmt.Errorf("el ancla del paquete no coincide con la auditoría viva: %w", err)
 				}
 				auditNote = fmt.Sprintf("Auditoría viva coherente con el ancla: %d entradas (%d posteriores al export).", live.Entries, live.Entries-res.Manifest.Audit.Entries)
+				if auditLegacy = live.Legacy; auditLegacy > 0 {
+					auditNote += fmt.Sprintf("\nAviso: %d líneas antiguas sin cadena; el ancla no detecta ediciones en todas ellas.", auditLegacy)
+				}
 			}
 			if jsonOutput {
-				return writeJSON(cmd, map[string]any{"verified": true, "signed": res.Signed, "trusted": res.Trusted, "key_id": res.KeyID, "audit_anchor_checked": auditNote != "", "manifest": res.Manifest})
+				return writeJSON(cmd, map[string]any{"verified": true, "signed": res.Signed, "trusted": res.Trusted, "key_id": res.KeyID, "audit_anchor_checked": auditNote != "", "audit_legacy_unchained": auditLegacy, "manifest": res.Manifest})
 			}
 			out := cmd.OutOrStdout()
 			fmt.Fprintf(out, "Integridad interna comprobada para %d evidencias.\n", len(res.Manifest.Items))

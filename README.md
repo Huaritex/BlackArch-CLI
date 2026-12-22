@@ -202,9 +202,13 @@ inventario con una lista permitida (global, no por host; `none` = ninguno) y
 termina con error si hay puertos abiertos fuera de ella: sirve como control de
 deriva de exposición en CI o tras un cambio. Un puerto abierto en todas sus
 observaciones cuenta aunque discrepe el servicio; el resto de los
-indeterminados se informa aparte y no cuenta como infracción ni como limpio. Un
-inventario vacío es un error. Con `--strict` también falla si quedan puertos
-indeterminados o escaneos sin estado de puertos fuera del inventario.
+indeterminados (incluido `open|filtered`) se informa aparte y no cuenta como
+infracción ni como limpio. Sin ningún puerto examinado (inventario vacío o solo
+descubrimiento `-sn`) es un error. Con `--strict` también falla si quedan
+puertos indeterminados, hosts sin datos de puertos o escaneos sin estado. Un
+puerto visto abierto sigue contando hasta que un escaneo lo informe cerrado uno
+a uno: si nmap solo lo resume en `<extraports>`, se marca como «no re-observado
+en el último escaneo».
 
 En `findings assets --engagement ./lab`, cada puerto considera las observaciones
 con la fecha de escaneo más reciente y todas las observaciones sin fecha de

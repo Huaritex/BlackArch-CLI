@@ -451,6 +451,11 @@ func loadArchive(ctx context.Context, e *engagement.Engagement, base, root *os.R
 				seen[hash] = true
 				state.HasState = true
 				state.Record = record
+				for _, host := range scan.Hosts {
+					if host.collapsedExamined() {
+						state.collapsed = append(state.collapsed, host.IPs()...)
+					}
+				}
 			}
 			result.collection.Evidence = append(result.collection.Evidence, metadata)
 			result.scans = append(result.scans, state)

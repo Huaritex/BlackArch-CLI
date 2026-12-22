@@ -96,6 +96,9 @@ type Exposure struct {
 	Port     int         `json:"port"`
 	Services []ServiceID `json:"services,omitempty"`
 	Observed ScanRef     `json:"observed_in"`
+	// Stale: el escaneo más reciente del host no volvió a informar este puerto
+	// (p. ej. quedó resumido en <extraports>). Sigue contando como infracción.
+	Stale bool `json:"not_reobserved_in_latest_scan,omitempty"`
 }
 
 // ExposureReport es el resultado de comparar el inventario con la lista.
@@ -106,6 +109,9 @@ type ExposureReport struct {
 	// SkippedLegacy cuenta escaneos archivados sin estado de puertos: quedan
 	// fuera del inventario, así que el resultado no los cubre.
 	SkippedLegacy int `json:"skipped_legacy_scans"`
+	// UnexaminedHosts cuenta hosts del inventario sin ningún dato de puertos
+	// (p. ej. solo descubrimiento).
+	UnexaminedHosts int `json:"hosts_without_port_data"`
 }
 
 // CheckExposure compara el inventario vigente (Assets) con la lista permitida.
@@ -121,13 +127,19 @@ func CheckExposure(ctx context.Context, dir string, rules []PortRule) (ExposureR
 	if len(result.Assets) == 0 && result.HostsWithoutOpenPorts == 0 && result.HostsWithIndeterminatePorts == 0 {
 		return ExposureReport{}, errors.New("no hay observaciones importadas: un inventario vacío no es un resultado limpio")
 	}
+	if result.examinedHosts == 0 {
+		return ExposureReport{}, errors.New("los escaneos importados no examinaron ningún puerto (p. ej. solo descubrimiento -sn): no es un resultado limpio")
+	}
 	return exposureOf(result, rules), nil
 }
 
 func exposureOf(result AssetsResult, rules []PortRule) ExposureReport {
-	report := ExposureReport{Unexpected: []Exposure{}, SkippedLegacy: result.SkippedLegacy}
+	report := ExposureReport{
+		Unexpected: []Exposure{}, SkippedLegacy: result.SkippedLegacy,
+		UnexaminedHosts: result.unexaminedHosts, Indeterminate: result.ambiguousEndpoints,
+	}
 	for _, asset := range result.Assets {
-		check := func(protocol string, port int, services []ServiceID, observed ScanRef) {
+		check := func(protocol string, port int, services []ServiceID, seenIn []ScanRef) {
 			report.OpenChecked++
 			for _, rule := range rules {
 				if rule.allows(protocol, port) {
@@ -135,16 +147,19 @@ func exposureOf(result AssetsResult, rules []PortRule) ExposureReport {
 				}
 			}
 			report.Unexpected = append(report.Unexpected, Exposure{
-				Host: asset.Host, Protocol: protocol, Port: port, Services: services, Observed: observed,
+				Host: asset.Host, Protocol: protocol, Port: port, Services: services, Observed: seenIn[0],
+				Stale: !slices.ContainsFunc(seenIn, func(ref ScanRef) bool { return ref.SHA256 == asset.LastSeen.SHA256 }),
 			})
 		}
 		for _, port := range asset.OpenPorts {
-			check(port.Protocol, port.Port, port.Services, port.ObservedIn)
+			check(port.Protocol, port.Port, port.Services, append([]ScanRef{port.ObservedIn}, port.SupportingScans...))
 		}
 		for _, port := range asset.IndeterminatePorts {
 			open, maybe := 0, 0
 			var services []ServiceID
+			var seenIn []ScanRef
 			for _, observation := range port.Observations {
+				seenIn = append(seenIn, observation.Evidence)
 				switch observation.State {
 				case ClassOpen:
 					open++
@@ -159,7 +174,7 @@ func exposureOf(result AssetsResult, rules []PortRule) ExposureReport {
 			}
 			switch {
 			case open > 0 && open == len(port.Observations):
-				check(port.Protocol, port.Port, services, port.Observations[0].Evidence)
+				check(port.Protocol, port.Port, services, seenIn)
 			case open > 0 || maybe > 0:
 				report.Indeterminate++
 			}

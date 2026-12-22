@@ -225,3 +225,94 @@ func TestFindingsCheckStrictAndServiceConflicts(t *testing.T) {
 		t.Fatalf("--strict debe fallar con indeterminados: %v", err)
 	}
 }
+
+// checkScans importa un XML por cada cuerpo de <host> y devuelve un ejecutor de
+// findings check sobre ese engagement. Los escaneos quedan en orden temporal.
+func checkScans(t *testing.T, hostBodies ...string) func(args ...string) (string, error) {
+	t.Helper()
+	e, _ := findingsFixture(t)
+	c, _ := commandIO("")
+	c.Flags().String("engagement", e.Dir, "")
+	for i, body := range hostBodies {
+		xml := `<nmaprun scanner="nmap"><host><status state="up"/><address addr="192.0.2.40" addrtype="ipv4"/>` + body +
+			`</host><runstats><finished time="` + strconv.Itoa(1700000000+i*3600) + `" exit="success"/></runstats></nmaprun>`
+		path := filepath.Join(t.TempDir(), "scan.xml")
+		if err := os.WriteFile(path, []byte(xml), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if err := runFindingsImport(c, []string{path}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return func(args ...string) (string, error) {
+		cc := newFindingsCheckCommand()
+		cc.Flags().String("engagement", e.Dir, "")
+		return runSub(t, cc, args...)
+	}
+}
+
+func TestFindingsCheckNeedsExaminedPorts(t *testing.T) {
+	jsonOutput = false
+	// Solo descubrimiento: no se examinó ningún puerto.
+	run := checkScans(t, "")
+	if _, err := run("--allow-ports", "none"); err == nil || !strings.Contains(err.Error(), "ningún puerto") {
+		t.Fatalf("-sn no puede dar limpio: %v", err)
+	}
+	// Todo cerrado y resumido en extraports: sí se examinó y está limpio.
+	run = checkScans(t, `<ports><extraports state="closed" count="1000"/></ports>`)
+	if out, err := run("--allow-ports", "none", "--strict"); err != nil || !strings.Contains(out, "Fuera de la lista: 0") {
+		t.Fatalf("host cerrado: %v\n%s", err, out)
+	}
+	// open|filtered resumido no descarta exposición.
+	run = checkScans(t, `<ports><extraports state="open|filtered" count="1000"/></ports>`)
+	if _, err := run("--allow-ports", "none"); err == nil {
+		t.Fatal("extraports open|filtered no puede dar limpio")
+	}
+}
+
+func TestFindingsCheckAmbiguousAndStalePorts(t *testing.T) {
+	jsonOutput = false
+	run := checkScans(t, `<ports><port protocol="udp" portid="161"><state state="open|filtered"/></port></ports>`)
+	if out, err := run("--allow-ports", "none"); err != nil || !strings.Contains(out, "Indeterminados (no verificables): 1") {
+		t.Fatalf("sin --strict: %v\n%s", err, out)
+	}
+	if _, err := run("--allow-ports", "none", "--strict"); err == nil {
+		t.Fatal("--strict debe fallar con open|filtered")
+	}
+	run = checkScans(t,
+		`<ports><port protocol="tcp" portid="6379"><state state="open"/></port></ports>`,
+		`<ports><extraports state="closed" count="1000"/></ports>`)
+	if out, err := run("--allow-ports", "none"); err == nil || !strings.Contains(out, "no re-observado") {
+		t.Fatalf("puerto antiguo: sigue contando pero se avisa: %v\n%s", err, out)
+	}
+}
+
+func TestAuditShowFullCommandAndError(t *testing.T) {
+	jsonOutput = false
+	e, _ := findingsFixture(t)
+	output := "/srv/lab/artifacts/0123456789abcdef01234567-02.xml"
+	appendAudit(t, e.Dir, map[string]any{"run_id": "0123456789abcdef01234567", "status": "failed",
+		"command": []string{"nmap", "-sT", "-sV", "-n", "-oX", output, "192.0.2.5"}, "error": "exit status 1"})
+	out, err := runSub(t, newAuditShowCommand(), e.Dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{output, "192.0.2.5", "error: exit status 1", "0123456789abcdef01234567 "} {
+		if !strings.Contains(out, want) {
+			t.Errorf("falta %q en:\n%s", want, out)
+		}
+	}
+	if out, err = runSub(t, newAuditShowCommand(), e.Dir, "--run", "otro"); err != nil || !strings.Contains(out, "Ninguna entrada coincide") {
+		t.Fatalf("filtro sin resultados: %v\n%s", err, out)
+	}
+}
+
+func TestEvidenceVerifyRejectsEmptyAuditFlag(t *testing.T) {
+	for _, sub := range newEngagementEvidenceCommands() {
+		if strings.HasPrefix(sub.Use, "verify") {
+			if _, err := runSub(t, sub, "no-importa.zip", "--audit", ""); err == nil || !strings.Contains(err.Error(), "--audit") {
+				t.Fatalf("--audit vacío debe fallar: %v", err)
+			}
+		}
+	}
+}
