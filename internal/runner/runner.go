@@ -200,6 +200,7 @@ func (r Runner) Run(ctx context.Context, dir, slug, target string, stdin io.Read
 		event.Step = step.Number
 		relative, args := step.Artifact, step.Args
 		event.Command, event.Artifact = append([]string{step.Executable}, args...), relative
+		event.Executable, event.ExecutableSHA256 = "", ""
 		if err := ctx.Err(); err != nil {
 			return result, finish("cancelled", err)
 		}

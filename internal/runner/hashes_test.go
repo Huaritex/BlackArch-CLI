@@ -54,3 +54,25 @@ func TestAuditRecordsScopeAuthorizationAndExecutable(t *testing.T) {
 		t.Fatalf("%d líneas", len(lines))
 	}
 }
+
+// Un paso que no llega a lanzarse no hereda el ejecutable del anterior.
+func TestCancelledStepDoesNotInheritExecutable(t *testing.T) {
+	dir := fixture(t)
+	bin := t.TempDir()
+	if err := os.WriteFile(filepath.Join(bin, "nmap"), []byte("#!/bin/sh\nexit 0\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin)
+	if _, err := (Runner{NoImport: true}).Run(context.Background(), dir, "nmap-recon", "192.0.2.10", strings.NewReader("y\nn\n"), io.Discard, io.Discard); err == nil {
+		t.Fatal("el segundo paso se rechazó")
+	}
+	data, err := os.ReadFile(filepath.Join(dir, "audit.jsonl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := strings.Split(strings.TrimSpace(string(data)), "\n")
+	last := lines[len(lines)-1]
+	if !strings.Contains(last, `"status":"cancelled"`) || strings.Contains(last, `"executable`) {
+		t.Fatalf("evento final: %s", last)
+	}
+}
