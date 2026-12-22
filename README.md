@@ -90,6 +90,16 @@ redirección (`yes | blackarch-cli run ...`) se rechaza; para automatizar usa
 `--yes`, que confirma todos los pasos y queda registrado como
 `"confirmation":"yes_flag"` en `audit.jsonl` (los interactivos, `"interactive"`).
 
+**Paquetes firmados.** `blackarch-cli keys init` genera un par ed25519 en
+`~/.config/blackarch-cli/` (`signing.key` 0600, `signing.pub`); nunca sobrescribe.
+`engagement export <dir> <zip> --sign` añade `manifest.sig`, una firma sobre los
+bytes exactos del manifiesto, que además ancla la auditoría (entradas y `head`).
+`engagement verify <zip> --pubkey signing.pub` comprueba que lo firmó esa clave;
+sin `--pubkey` una firma válida solo prueba consistencia, no autoría. Un paquete
+sin firma solo tiene integridad interna (cualquiera puede regenerarlo);
+`--require-signature` lo rechaza. `export` se niega si la cadena de
+auditoría está rota. La clave pública debe entregarse por un canal aparte.
+
 `audit.jsonl` está encadenado por hash (cada línea lleva `seq` y el SHA-256 de la
 anterior). `blackarch-cli engagement audit verify ./lab` detecta ediciones,
 borrados, inserciones y reordenamientos. Limitación: el truncado de las últimas

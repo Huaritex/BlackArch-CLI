@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/huaritex/blackarch-cli/internal/evidencebundle"
+	"github.com/huaritex/blackarch-cli/internal/signing"
 	"github.com/spf13/cobra"
 )
 
@@ -43,14 +44,32 @@ func newEngagementEvidenceCommands() []*cobra.Command {
 		Use: "export <directory> <destino.zip>", Short: "Exporta evidencias y un manifiesto de integridad",
 		Args: cobra.ExactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			manifest, err := evidencebundle.Export(cmd.Context(), args[0], args[1])
+			var signer *signing.Signer
+			if sign, _ := cmd.Flags().GetBool("sign"); sign {
+				keyPath, _ := cmd.Flags().GetString("key")
+				if keyPath == "" {
+					var err error
+					if keyPath, err = signing.DefaultKeyPath(); err != nil {
+						return err
+					}
+				}
+				var err error
+				if signer, err = signing.LoadSigner(keyPath); err != nil {
+					return err
+				}
+			}
+			manifest, err := evidencebundle.ExportSigned(cmd.Context(), args[0], args[1], signer)
 			if err != nil {
 				return err
 			}
 			if jsonOutput {
 				return writeJSON(cmd, manifest)
 			}
-			_, err = fmt.Fprintf(cmd.OutOrStdout(), "Paquete %q generado con %d evidencias.\n", args[1], len(manifest.Items))
+			if signer != nil {
+				_, err = fmt.Fprintf(cmd.OutOrStdout(), "Paquete %q generado con %d evidencias, firmado (clave %s).\n", args[1], len(manifest.Items), signing.KeyID(signer.Public()))
+				return err
+			}
+			_, err = fmt.Fprintf(cmd.OutOrStdout(), "Paquete %q generado con %d evidencias (sin firma).\n", args[1], len(manifest.Items))
 			return err
 		},
 	}
@@ -58,17 +77,42 @@ func newEngagementEvidenceCommands() []*cobra.Command {
 		Use: "verify <paquete.zip>", Short: "Comprueba las huellas del paquete sin extraer archivos",
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			manifest, err := evidencebundle.Verify(cmd.Context(), args[0])
+			opts := evidencebundle.Options{}
+			opts.RequireSignature, _ = cmd.Flags().GetBool("require-signature")
+			if pubPath, _ := cmd.Flags().GetString("pubkey"); pubPath != "" {
+				pub, err := signing.LoadPublic(pubPath)
+				if err != nil {
+					return err
+				}
+				opts.TrustedKey = pub
+			}
+			res, err := evidencebundle.VerifyWith(cmd.Context(), args[0], opts)
 			if err != nil {
 				return err
 			}
 			if jsonOutput {
-				return writeJSON(cmd, map[string]any{"verified": true, "manifest": manifest})
+				return writeJSON(cmd, map[string]any{"verified": true, "signed": res.Signed, "trusted": res.Trusted, "key_id": res.KeyID, "manifest": res.Manifest})
 			}
-			_, err = fmt.Fprintf(cmd.OutOrStdout(), "Integridad interna comprobada para %d evidencias.\n", len(manifest.Items))
-			return err
+			out := cmd.OutOrStdout()
+			fmt.Fprintf(out, "Integridad interna comprobada para %d evidencias.\n", len(res.Manifest.Items))
+			switch {
+			case res.Trusted:
+				fmt.Fprintf(out, "Firma válida de la clave esperada (%s).\n", res.KeyID)
+			case res.Signed:
+				fmt.Fprintf(out, "Firma válida, pero la clave %s NO se comparó con una conocida (use --pubkey): prueba consistencia, no autoría.\n", res.KeyID)
+			default:
+				fmt.Fprintln(out, "Sin firma: solo integridad interna; cualquiera puede regenerar este paquete.")
+			}
+			if res.Manifest.Audit != nil {
+				fmt.Fprintf(out, "Ancla de auditoría: %d entradas, head %s\n", res.Manifest.Audit.Entries, res.Manifest.Audit.Head)
+			}
+			return nil
 		},
 	}
+	export.Flags().Bool("sign", false, "firma el paquete con ed25519 (clave de \"blackarch-cli keys init\")")
+	export.Flags().String("key", "", "ruta de la clave privada (por defecto ~/.config/blackarch-cli/signing.key)")
+	verify.Flags().String("pubkey", "", "clave pública esperada (PEM); exige que el paquete esté firmado con ella")
+	verify.Flags().Bool("require-signature", false, "falla si el paquete no está firmado")
 	return []*cobra.Command{provenance, export, verify}
 }
 

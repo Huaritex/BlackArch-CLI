@@ -59,3 +59,13 @@ Registro de lo que cada fase dejó fuera. Se revisa al final del plan.
 - [ ] Playbooks/recetas que citan nmap, hashcat, etc. ahora resuelven contra el catálogo: revisar que todos los pasos referencien herramientas existentes.
 - [ ] `show` de herramientas de Arch no busca la man page en el repo; usa el fallback existente.
 - [ ] Versión vacía en herramientas de Arch (se muestra "la que indique pacman"); `compare` imprime vacío en la columna de versión del catálogo.
+
+## F4 — firma del export
+- [ ] No hay rotación ni revocación de claves, ni cadena de confianza; la clave pública se distribuye a mano.
+- [ ] La clave privada va en claro (PKCS#8 sin passphrase, protegida solo por 0600). Valorar cifrado con passphrase.
+- [ ] No hay sello de tiempo: la firma no prueba cuándo se firmó (solo `stored_at`/`scan_time` declarados).
+- [ ] `verify` no compara el ancla de auditoría con el `audit.jsonl` vivo (falta `engagement audit verify --bundle <zip>`).
+- [ ] Un paquete sin firma sigue siendo aceptado por defecto en `verify`; solo `--require-signature`/`--pubkey` lo rechazan.
+- [ ] Test de punta a punta por CLI de `keys init`/`export --sign`/`verify` (solo manual + tests de paquete).
+- [ ] Un ZIP con `manifest.sig` pero ya sin firmar reutilizable por un atacante en otro manifiesto idéntico: sin riesgo (se firma el contenido), pero la firma no liga el paquete a un engagement concreto; añadir engagement ID al manifiesto.
+- [ ] Error mío de proceso: `keys init` creó una clave real en `~/.config` durante una prueba mal aislada; la borré (nunca se usó). Para pruebas de CLI usar siempre `XDG_CONFIG_HOME` temporal verificado antes de ejecutar.
