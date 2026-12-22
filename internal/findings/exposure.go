@@ -96,6 +96,7 @@ type Exposure struct {
 	Port     int         `json:"port"`
 	Services []ServiceID `json:"services,omitempty"`
 	Observed ScanRef     `json:"observed_in"`
+	Guessed  bool        `json:"guessed,omitempty"`
 	// Stale: el escaneo más reciente del host no volvió a informar este puerto
 	// (p. ej. quedó resumido en <extraports>). Sigue contando como infracción.
 	Stale bool `json:"not_reobserved_in_latest_scan,omitempty"`
@@ -139,7 +140,7 @@ func exposureOf(result AssetsResult, rules []PortRule) ExposureReport {
 		UnexaminedHosts: result.unexaminedHosts, Indeterminate: result.ambiguousEndpoints,
 	}
 	for _, asset := range result.Assets {
-		check := func(protocol string, port int, services []ServiceID, seenIn []ScanRef) {
+		check := func(protocol string, port int, services []ServiceID, guessed bool, seenIn []ScanRef) {
 			report.OpenChecked++
 			for _, rule := range rules {
 				if rule.allows(protocol, port) {
@@ -147,15 +148,15 @@ func exposureOf(result AssetsResult, rules []PortRule) ExposureReport {
 				}
 			}
 			report.Unexpected = append(report.Unexpected, Exposure{
-				Host: asset.Host, Protocol: protocol, Port: port, Services: services, Observed: seenIn[0],
+				Host: asset.Host, Protocol: protocol, Port: port, Services: services, Guessed: guessed, Observed: seenIn[0],
 				Stale: !slices.ContainsFunc(seenIn, func(ref ScanRef) bool { return ref.SHA256 == asset.LastSeen.SHA256 }),
 			})
 		}
 		for _, port := range asset.OpenPorts {
-			check(port.Protocol, port.Port, port.Services, append([]ScanRef{port.ObservedIn}, port.SupportingScans...))
+			check(port.Protocol, port.Port, port.Services, port.Guessed, append([]ScanRef{port.ObservedIn}, port.SupportingScans...))
 		}
 		for _, port := range asset.IndeterminatePorts {
-			open, maybe := 0, 0
+			open, maybe, guessed := 0, 0, true
 			var services []ServiceID
 			var seenIn []ScanRef
 			for _, observation := range port.Observations {
@@ -163,6 +164,7 @@ func exposureOf(result AssetsResult, rules []PortRule) ExposureReport {
 				switch observation.State {
 				case ClassOpen:
 					open++
+					guessed = guessed && observation.Guessed
 					for _, service := range observation.Services {
 						if !slices.Contains(services, service) {
 							services = append(services, service)
@@ -174,7 +176,7 @@ func exposureOf(result AssetsResult, rules []PortRule) ExposureReport {
 			}
 			switch {
 			case open > 0 && open == len(port.Observations):
-				check(port.Protocol, port.Port, services, seenIn)
+				check(port.Protocol, port.Port, services, guessed, seenIn)
 			case open > 0 || maybe > 0:
 				report.Indeterminate++
 			}

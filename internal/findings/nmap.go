@@ -25,6 +25,7 @@ type Port struct {
 		Name    string `xml:"name,attr" json:"name"`
 		Product string `xml:"product,attr" json:"product"`
 		Version string `xml:"version,attr" json:"version"`
+		Method  string `xml:"method,attr" json:"method,omitempty"`
 	} `xml:"service" json:"service"`
 }
 type Host struct {
@@ -145,6 +146,13 @@ func escape(s string) string {
 	r := strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", "|", "&#124;", "`", "&#96;", "*", "&#42;", "_", "&#95;", "[", "&#91;", "]", "&#93;", "\\", "&#92;")
 	return r.Replace(s)
 }
+func guessMark(guessed bool) string {
+	if guessed {
+		return " (adivinado)"
+	}
+	return ""
+}
+
 func Markdown(s Scan, name string) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "# Reporte: %s\n\nFuente: Nmap XML. Los puertos abiertos son observaciones, no vulnerabilidades confirmadas.\n\n", escape(name))
@@ -157,7 +165,7 @@ func Markdown(s Scan, name string) string {
 				continue
 			}
 			count++
-			fmt.Fprintf(&b, "| %s | %s | %d/%s | %s | %s |\n", ips, escape(h.Status.State), p.Number, escape(p.Protocol), escape(p.Service.Name), escape(strings.TrimSpace(p.Service.Product+" "+p.Service.Version)))
+			fmt.Fprintf(&b, "| %s | %s | %d/%s | %s | %s |\n", ips, escape(h.Status.State), p.Number, escape(p.Protocol), escape(p.Service.Name)+guessMark(p.Service.Method == methodTable), escape(strings.TrimSpace(p.Service.Product+" "+p.Service.Version)))
 		}
 	}
 	fmt.Fprintf(&b, "\nHosts importados: %d. Puertos abiertos: %d.\n", len(s.Hosts), count)

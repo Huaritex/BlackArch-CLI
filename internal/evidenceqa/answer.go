@@ -252,8 +252,14 @@ func observedServices(ctx context.Context, dir string, answer Answer) (Answer, e
 	const maxShown = 20
 	for _, item := range collection.Findings[:min(maxShown, len(collection.Findings))] {
 		answer.Answer += fmt.Sprintf("\n%s %d/%s", item.Host, item.Port, item.Protocol)
-		for _, service := range item.Services {
+		identified, guessed := item.Split()
+		for _, service := range identified {
 			answer.Answer += fmt.Sprintf(" %q", service.Name)
+		}
+		if len(identified) == 0 {
+			for _, service := range guessed {
+				answer.Answer += fmt.Sprintf(" %q (adivinado)", service.Name)
+			}
 		}
 		evidence := make([]string, 0, len(item.Evidence))
 		for _, hash := range item.Evidence {

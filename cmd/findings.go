@@ -9,7 +9,6 @@ import (
 	"strings"
 	"syscall"
 	"time"
-	"unicode"
 
 	"github.com/huaritex/blackarch-cli/internal/engagement"
 	"github.com/huaritex/blackarch-cli/internal/findings"
@@ -99,15 +98,18 @@ func runFindingsList(cmd *cobra.Command, _ []string) error {
 	}
 	rows := make([][]string, 0, len(collection.Findings))
 	for _, finding := range collection.Findings {
+		identified, guessed := finding.Split()
 		services := make([]string, 0, len(finding.Services))
-		for _, service := range finding.Services {
-			label := strings.Map(func(r rune) rune {
-				if unicode.IsControl(r) {
-					return ' '
-				}
-				return r
-			}, textsafe.Sanitize(service.Name+" "+service.Product+" "+service.Version))
-			services = append(services, strings.Join(strings.Fields(label), " "))
+		for _, service := range identified {
+			services = append(services, safeCell(service.Label(), descriptionMaxLen))
+		}
+		for _, service := range guessed {
+			label := safeCell(service.Label(), descriptionMaxLen)
+			if len(identified) == 0 {
+				services = append(services, label+" (adivinado)")
+			} else {
+				services = append(services, "adivinado por puerto: "+label)
+			}
 		}
 		rows = append(rows, []string{finding.Host, fmt.Sprintf("%d/%s", finding.Port, finding.Protocol), truncate(strings.Join(services, "; "), descriptionMaxLen), strconv.Itoa(len(finding.Evidence))})
 	}
@@ -148,6 +150,14 @@ func describeScanRef(ref findings.ScanRef) string {
 		return fmt.Sprintf("%s importado %s (fecha de escaneo desconocida)", ref.SHA256, ref.Time.Format(time.RFC3339Nano))
 	}
 	return ref.SHA256 + " fecha desconocida"
+}
+
+// guessableLabels marca los servicios que solo se dedujeron del puerto.
+func guessableLabels(services []findings.ServiceID, guessed bool) string {
+	if guessed {
+		return serviceLabels(services) + " (adivinado)"
+	}
+	return serviceLabels(services)
 }
 
 func serviceLabels(services []findings.ServiceID) string {
@@ -225,9 +235,9 @@ func runFindingsDiff(cmd *cobra.Command, args []string) error {
 		if entry.Change == findings.ChangeService {
 			service = serviceLabels(entry.BeforeServices) + " → " + serviceLabels(entry.AfterServices)
 		} else if entry.AfterServices != nil {
-			service = serviceLabels(entry.AfterServices)
+			service = guessableLabels(entry.AfterServices, entry.AfterGuessed)
 		} else if entry.BeforeServices != nil {
-			service = serviceLabels(entry.BeforeServices)
+			service = guessableLabels(entry.BeforeServices, entry.BeforeGuessed)
 		}
 		rows = append(rows, []string{changeLabels[entry.Change], safeCell(entry.Host, 64), fmt.Sprintf("%d/%s", entry.Port, safeCell(entry.Protocol, 8)), safeCell(entry.Before, 16), safeCell(entry.After, 16), service})
 	}
@@ -251,7 +261,11 @@ func runFindingsAssets(cmd *cobra.Command, _ []string) error {
 	for _, asset := range result.Assets {
 		ports := make([]string, 0, len(asset.OpenPorts))
 		for _, port := range asset.OpenPorts {
-			ports = append(ports, fmt.Sprintf("%d/%s %s", port.Port, safeCell(port.Protocol, 8), serviceLabels(port.Services)))
+			label := guessableLabels(port.Services, port.Guessed)
+			if port.ServicesFrom != nil {
+				label += fmt.Sprintf(" [identificado en %s; el último solo adivinó %s]", safeCell(port.ServicesFrom.SHA256, 12), serviceLabels(port.PortGuess))
+			}
+			ports = append(ports, fmt.Sprintf("%d/%s %s", port.Port, safeCell(port.Protocol, 8), label))
 		}
 		names := make([]string, 0, len(asset.Hostnames))
 		for _, name := range asset.Hostnames {
@@ -282,7 +296,7 @@ func runFindingsAssets(cmd *cobra.Command, _ []string) error {
 			}
 			for _, observation := range port.Observations {
 				if _, err := fmt.Fprintf(out, "  %s · %s · %s\n", observation.State,
-					describeScanRef(observation.Evidence), serviceLabels(observation.Services)); err != nil {
+					describeScanRef(observation.Evidence), guessableLabels(observation.Services, observation.Guessed)); err != nil {
 					return err
 				}
 			}

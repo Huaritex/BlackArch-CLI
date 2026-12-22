@@ -280,7 +280,11 @@ quitarlo a mano: no se elimina automáticamente ningún bloqueo.
 contra el alcance **actual**. Si cambió y una IP ya no está permitida, fallan
 sin producir un reporte parcial. Se agrupan los puertos abiertos por
 host/protocolo/puerto; se conservan los servicios y versiones distintos con
-los hashes exactos que los respaldan. No se infiere un orden temporal entre
+los hashes exactos que los respaldan. Si nmap solo dedujo un nombre del número
+de puerto (`method="table"`, típico sin `-sV`), se marca como adivinado y no
+compite con un servicio identificado: `findings diff` no lo cuenta como cambio
+de servicio y `findings assets` conserva el identificado, citando de qué escaneo
+viene, mientras el puerto siga abierto. No se infiere un orden temporal entre
 versiones ni se asignan severidades. Los hashes detectan cambios de contenido
 respecto del archivo importado; no certifican el origen del XML.
 

@@ -38,6 +38,8 @@ type DiffEntry struct {
 	After          string      `json:"after"`
 	BeforeServices []ServiceID `json:"before_services,omitempty"`
 	AfterServices  []ServiceID `json:"after_services,omitempty"`
+	BeforeGuessed  bool        `json:"before_guessed,omitempty"`
+	AfterGuessed   bool        `json:"after_guessed,omitempty"`
 }
 
 type DiffResult struct {
@@ -56,11 +58,18 @@ type AssetPort struct {
 	Services        []ServiceID `json:"services"`
 	ObservedIn      ScanRef     `json:"observed_in"`
 	SupportingScans []ScanRef   `json:"supporting_scans,omitempty"`
+	// Guessed: Services solo se dedujo del número de puerto.
+	Guessed bool `json:"guessed,omitempty"`
+	// ServicesFrom: Services viene de un escaneo anterior porque el último solo
+	// adivinó; PortGuess es esa adivinanza.
+	ServicesFrom *ScanRef    `json:"services_from,omitempty"`
+	PortGuess    []ServiceID `json:"port_guess,omitempty"`
 }
 
 type PortObservation struct {
 	State    StateClass  `json:"state"`
 	Services []ServiceID `json:"services,omitempty"`
+	Guessed  bool        `json:"guessed,omitempty"`
 	Evidence ScanRef     `json:"evidence"`
 }
 
@@ -192,6 +201,8 @@ func lessEndpoint(a, b endpointKey) bool {
 type endpointView struct {
 	class    StateClass
 	services []ServiceID
+	// guessed: abierto y con todos sus servicios adivinados por puerto.
+	guessed bool
 }
 
 func viewsOf(state ScanState) (map[endpointKey]endpointView, error) {
@@ -202,9 +213,11 @@ func viewsOf(state ScanState) (map[endpointKey]endpointView, error) {
 			return nil, err
 		}
 		key := endpointKey{Host: port.Host, Protocol: port.Protocol, Port: port.Port}
-		view := views[key]
+		view, seen := views[key]
 		view.class = class
 		view.services = append(view.services, port.Service)
+		guessed := class == ClassOpen && state.guessed[variantKey{key, port.Service}]
+		view.guessed = guessed && (!seen || view.guessed)
 		views[key] = view
 	}
 	return views, nil
@@ -296,10 +309,10 @@ func Diff(ctx context.Context, dir, beforeSelector, afterSelector string) (DiffR
 		entry := DiffEntry{Change: change, Host: key.Host, Protocol: key.Protocol, Port: key.Port,
 			Before: string(b.class), After: string(a.class)}
 		if b.class == ClassOpen {
-			entry.BeforeServices = b.services
+			entry.BeforeServices, entry.BeforeGuessed = b.services, b.guessed
 		}
 		if a.class == ClassOpen {
-			entry.AfterServices = a.services
+			entry.AfterServices, entry.AfterGuessed = a.services, a.guessed
 		}
 		result.Entries = append(result.Entries, entry)
 		result.Counts[change]++
@@ -311,7 +324,8 @@ func Diff(ctx context.Context, dir, beforeSelector, afterSelector string) (DiffR
 func classifyChange(b, a endpointView) string {
 	switch {
 	case a.class == ClassOpen && b.class == ClassOpen:
-		if serviceSetsEqual(b.services, a.services) {
+		// Una adivinanza no permite afirmar que el servicio cambió.
+		if a.guessed || b.guessed || serviceSetsEqual(b.services, a.services) {
 			return ""
 		}
 		return ChangeService
@@ -382,6 +396,8 @@ func Assets(ctx context.Context, dir string) (AssetsResult, error) {
 	observed := map[endpointKey][]assetObservation{}
 	listed := map[string]listing{}
 	examined := map[string]bool{}
+	// identified es el último servicio identificado de cada puerto aún abierto.
+	identified := map[endpointKey]assetObservation{}
 	for _, index := range sortChronologically(scans) {
 		if err := ctx.Err(); err != nil {
 			return result, err
@@ -400,6 +416,12 @@ func Assets(ctx context.Context, dir string) (AssetsResult, error) {
 		for key, view := range views {
 			examined[key.Host] = true
 			observed[key] = addAssetObservation(observed[key], assetObservation{view: view, scan: index}, scans)
+			switch {
+			case view.class != ClassOpen:
+				delete(identified, key)
+			case !view.guessed:
+				identified[key] = assetObservation{view: view, scan: index}
+			}
 		}
 	}
 	openByHost := map[string][]AssetPort{}
@@ -408,11 +430,18 @@ func Assets(ctx context.Context, dir string) (AssetsResult, error) {
 		if err := ctx.Err(); err != nil {
 			return result, err
 		}
+		// Una adivinanza no compite con un servicio identificado.
 		first := candidates[0]
+		for _, item := range candidates {
+			if !item.view.guessed {
+				first = item
+				break
+			}
+		}
 		conflict := false
-		for _, other := range candidates[1:] {
+		for _, other := range candidates {
 			if first.view.class != other.view.class ||
-				(first.view.class == ClassOpen && !serviceSetsEqual(first.view.services, other.view.services)) {
+				(first.view.class == ClassOpen && first.view.guessed == other.view.guessed && !serviceSetsEqual(first.view.services, other.view.services)) {
 				conflict = true
 				break
 			}
@@ -421,7 +450,7 @@ func Assets(ctx context.Context, dir string) (AssetsResult, error) {
 			port := IndeterminatePort{Protocol: key.Protocol, Port: key.Port}
 			for _, item := range candidates {
 				port.Observations = append(port.Observations, PortObservation{
-					State: item.view.class, Services: item.view.services, Evidence: refOf(scans[item.scan]),
+					State: item.view.class, Services: item.view.services, Guessed: item.view.guessed, Evidence: refOf(scans[item.scan]),
 				})
 			}
 			conflictsByHost[key.Host] = append(conflictsByHost[key.Host], port)
@@ -431,7 +460,11 @@ func Assets(ctx context.Context, dir string) (AssetsResult, error) {
 			result.ambiguousEndpoints++
 		}
 		if first.view.class == ClassOpen {
-			port := AssetPort{Protocol: key.Protocol, Port: key.Port, Services: first.view.services, ObservedIn: refOf(scans[first.scan])}
+			port := AssetPort{Protocol: key.Protocol, Port: key.Port, Services: first.view.services, Guessed: first.view.guessed, ObservedIn: refOf(scans[first.scan])}
+			if earlier, ok := identified[key]; ok && first.view.guessed {
+				from := refOf(scans[earlier.scan])
+				port.Services, port.ServicesFrom, port.PortGuess, port.Guessed = earlier.view.services, &from, first.view.services, false
+			}
 			if len(candidates) > 1 {
 				for _, item := range candidates {
 					port.SupportingScans = append(port.SupportingScans, refOf(scans[item.scan]))

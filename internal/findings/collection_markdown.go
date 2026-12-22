@@ -28,13 +28,25 @@ func CollectionMarkdown(collection Collection, name string) string {
 	}
 	fmt.Fprintln(&b, "## Observaciones históricas\n\n| Host | Puerto | Servicios observados y fuentes | Evidencia |\n| --- | --- | --- | --- |")
 	for _, finding := range collection.Findings {
-		services := []string{}
-		for _, service := range finding.Services {
-			text := strings.TrimSpace(strings.Join([]string{service.Name, service.Product, service.Version}, " "))
+		label := func(service ServiceObservation) string {
+			text := service.Label()
 			if text == "" {
 				text = "sin identificar"
 			}
-			services = append(services, escape(text)+" ("+reference(service.Evidence)+")")
+			return escape(text) + " (" + reference(service.Evidence) + ")"
+		}
+		identified, guessed := finding.Split()
+		services := []string{}
+		for _, service := range identified {
+			services = append(services, label(service))
+		}
+		// Una adivinanza solo es la respuesta si no hay nada identificado.
+		for _, service := range guessed {
+			if len(identified) == 0 {
+				services = append(services, label(service)+guessMark(true))
+			} else {
+				services = append(services, "Nota, adivinado por número de puerto: "+label(service))
+			}
 		}
 		if len(services) == 0 {
 			services = append(services, "sin identificar")

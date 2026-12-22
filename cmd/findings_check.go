@@ -61,7 +61,7 @@ func newFindingsCheckCommand() *cobra.Command {
 					if item.Stale {
 						evidence += " (no re-observado en el último escaneo del host)"
 					}
-					rows = append(rows, []string{safeCell(item.Host, 64), fmt.Sprintf("%d/%s", item.Port, safeCell(item.Protocol, 8)), serviceLabels(item.Services), evidence})
+					rows = append(rows, []string{safeCell(item.Host, 64), fmt.Sprintf("%d/%s", item.Port, safeCell(item.Protocol, 8)), guessableLabels(item.Services, item.Guessed), evidence})
 				}
 				fmt.Fprintln(out, newTable([]string{"HOST", "PUERTO", "SERVICIO", "EVIDENCIA"}, rows))
 			}

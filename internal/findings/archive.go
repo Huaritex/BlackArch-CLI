@@ -40,6 +40,8 @@ type ServiceObservation struct {
 	Product  string   `json:"product"`
 	Version  string   `json:"version"`
 	Evidence []string `json:"evidence"`
+	// Guessed: en toda la evidencia, nmap solo lo dedujo del número de puerto.
+	Guessed bool `json:"guessed,omitempty"`
 }
 type Finding struct {
 	Host     string               `json:"host"`
@@ -227,10 +229,12 @@ type serviceKey struct{ name, product, version string }
 type observationSet struct {
 	endpoints map[endpoint]map[serviceKey]map[string]bool
 	records   int
+	// identified marca las variantes que alguna evidencia no adivinó.
+	identified map[endpoint]map[serviceKey]bool
 }
 
 func newObservationSet() *observationSet {
-	return &observationSet{endpoints: map[endpoint]map[serviceKey]map[string]bool{}}
+	return &observationSet{endpoints: map[endpoint]map[serviceKey]map[string]bool{}, identified: map[endpoint]map[serviceKey]bool{}}
 }
 
 func summarize(ctx context.Context, scan Scan, hash string, all *observationSet) (Evidence, error) {
@@ -263,10 +267,11 @@ func summarize(ctx context.Context, scan Scan, hash string, all *observationSet)
 			if port.State.Value != "open" {
 				continue
 			}
-			ports[portObservation{port.Protocol, port.Number, serviceKey{port.Service.Name, port.Service.Product, port.Service.Version}}] = true
+			observation := portObservation{port.Protocol, port.Number, serviceKey{port.Service.Name, port.Service.Product, port.Service.Version}}
+			ports[observation] = ports[observation] || port.Service.Method != methodTable
 		}
 		for ip := range ips {
-			for port := range ports {
+			for port, identified := range ports {
 				if err := ctx.Err(); err != nil {
 					return Evidence{}, err
 				}
@@ -283,11 +288,21 @@ func summarize(ctx context.Context, scan Scan, hash string, all *observationSet)
 					all.records++
 				}
 				all.endpoints[key][port.service][hash] = true
+				if identified {
+					all.identify(key, port.service)
+				}
 			}
 		}
 	}
 	return Evidence{SHA256: hash, File: filepath.Join("evidence", hash+".xml"), Hosts: sortedKeys(hosts), Observations: len(seen)}, nil
 }
+func (o *observationSet) identify(key endpoint, service serviceKey) {
+	if o.identified[key] == nil {
+		o.identified[key] = map[serviceKey]bool{}
+	}
+	o.identified[key][service] = true
+}
+
 func observationsFromCollection(ctx context.Context, collection Collection) (*observationSet, error) {
 	all := newObservationSet()
 	for _, finding := range collection.Findings {
@@ -303,6 +318,9 @@ func observationsFromCollection(ctx context.Context, collection Collection) (*ob
 			}
 			all.endpoints[key][serviceKey{service.Name, service.Product, service.Version}] = sources
 			all.records++
+			if !service.Guessed {
+				all.identify(key, serviceKey{service.Name, service.Product, service.Version})
+			}
 		}
 	}
 	return all, nil
@@ -322,13 +340,16 @@ func normalize(all *observationSet) []Finding {
 		finding := Finding{Host: endpoint.host, Protocol: endpoint.protocol, Port: endpoint.port, Services: []ServiceObservation{}}
 		evidence := map[string]bool{}
 		for service, sources := range services {
-			finding.Services = append(finding.Services, ServiceObservation{Name: service.name, Product: service.product, Version: service.version, Evidence: sortedKeys(sources)})
+			finding.Services = append(finding.Services, ServiceObservation{Name: service.name, Product: service.product, Version: service.version, Evidence: sortedKeys(sources), Guessed: !all.identified[endpoint][service]})
 			for hash := range sources {
 				evidence[hash] = true
 			}
 		}
 		sort.Slice(finding.Services, func(i, j int) bool {
 			a, b := finding.Services[i], finding.Services[j]
+			if a.Guessed != b.Guessed {
+				return b.Guessed
+			}
 			if a.Name != b.Name {
 				return a.Name < b.Name
 			}
@@ -452,6 +473,7 @@ func loadArchive(ctx context.Context, e *engagement.Engagement, base, root *os.R
 				seen[hash] = true
 				state.HasState = true
 				state.Record = record
+				state.guessed = guessedVariants(scan)
 				for _, host := range scan.Hosts {
 					if host.collapsedExamined() {
 						state.collapsed = append(state.collapsed, host.IPs()...)

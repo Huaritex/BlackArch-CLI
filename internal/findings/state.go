@@ -104,6 +104,8 @@ type ScanState struct {
 	// collapsed lista las IP cuyos puertos nmap solo resumió en <extraports>.
 	// Se deriva del XML en cada lectura; no forma parte del índice.
 	collapsed []string
+	// guessed marca las variantes adivinadas por puerto; también se deriva.
+	guessed map[variantKey]bool
 }
 
 type stateIndexFile struct {
