@@ -73,8 +73,17 @@ func (l *Log) Append(payload any) error {
 	if len(body) < 2 || body[0] != '{' {
 		return errors.New("el evento de auditoría debe ser un objeto JSON")
 	}
-	if bytes.Contains(body, []byte(`"seq"`)) || bytes.Contains(body, []byte(`"prev"`)) {
-		return errors.New("el evento no puede definir seq ni prev")
+	// Solo importan las claves de primer nivel, sin distinguir mayúsculas: el
+	// decodificador de Verify las trata igual y "Seq" rompería la cadena. Un
+	// valor de texto que diga "seq" o "prev" es inofensivo.
+	var top map[string]json.RawMessage
+	if err := json.Unmarshal(body, &top); err != nil {
+		return fmt.Errorf("evento de auditoría inválido: %w", err)
+	}
+	for key := range top {
+		if strings.EqualFold(key, "seq") || strings.EqualFold(key, "prev") {
+			return errors.New("el evento no puede definir seq ni prev")
+		}
 	}
 	next := l.seq + 1
 	var line bytes.Buffer

@@ -95,3 +95,12 @@ Registro de lo que cada fase dejó fuera. Se revisa al final del plan.
 - [ ] Una regla de puertos sin protocolo (`22`) también permite sctp/ip.
 - [ ] `--audit` en `verify` exige el directorio del engagement; no compara contra un `head` impreso en papel (eso sigue siendo `audit verify --expect-head`).
 - [ ] `findings check` solo ve lo importado: un puerto que ningún escaneo cubrió no es "limpio"; no hay aviso de cobertura (qué hosts/puertos se escanearon).
+
+## F8 — calidad
+- [x] 11 fuzz targets (runner, engagement, textsafe, auditlog x2, findings, evidencebundle, catalog x2, query) ejecutados 15 s c/u en la fase; el job nocturno `fuzz.yml` los descubre solos.
+- [x] Fuzz halló que `auditlog.Append` rechazaba valores de texto "seq"/"prev" (falso positivo) y no cubría `Seq`/`PREV` (el decodificador de `Verify` no distingue mayúsculas): corregido comparando claves de primer nivel sin distinguir mayúsculas.
+- [x] Piso de cobertura 60 % en CI (cobertura total actual: 64,3 %).
+- [ ] Sin fuzz de: ZIP con firma (`signing`), `store` (FTS5 queries), `translate` (respuestas del modelo), parser de man pages, `capabilities`.
+- [ ] Cobertura baja: `cmd` 43 %, `internal/tui` 46 %, `input` 36 %, `store` 58 %, `install` 59 %, `theme` 64 %, `signing` 68 %, `evidencebundle` 70 %. El piso global no protege paquetes concretos.
+- [ ] Fuzz nocturno sin persistir corpus entre ejecuciones (cada noche parte de las semillas); valorar `actions/cache` del corpus.
+- [ ] Sin tests de mutación ni de propiedades fuera del fuzz.

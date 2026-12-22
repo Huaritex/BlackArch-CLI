@@ -29,7 +29,12 @@ jobs:
       - name: Vet
         run: go vet ./...
       - name: Test
-        run: go test -race ./...
+        run: |
+          go test -race -covermode=atomic -coverprofile=cover.out ./...
+          total=$(go tool cover -func=cover.out | awk '/^total:/ {gsub("%","",$3); print $3}')
+          echo "Cobertura total: ${total}%"
+          # Piso de regresión (la cobertura actual ronda el 64 %); súbelo al mejorar.
+          awk -v t="$total" 'BEGIN { if (t + 0 < 60) { print "::error::cobertura " t "% por debajo del piso de 60%"; exit 1 } }'
 
   vulncheck:
     name: govulncheck

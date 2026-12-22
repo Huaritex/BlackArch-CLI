@@ -1,8 +1,6 @@
 package auditlog
 
 import (
-	"bytes"
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
@@ -70,16 +68,6 @@ func FuzzAppendRoundTrip(f *testing.F) {
 		_ = os.Remove(path)
 		n := int(count % 8)
 		event := map[string]string{"k" + key: value}
-		body, err := json.Marshal(event)
-		if err != nil {
-			t.Fatal(err)
-		}
-		// Append rechaza de forma conservadora todo cuerpo que contenga el
-		// literal "seq" o "prev" entre comillas, incluso como valor de texto.
-		// Comportamiento documentado en el reporte; aquí no es el invariante.
-		if bytes.Contains(body, []byte(`"seq"`)) || bytes.Contains(body, []byte(`"prev"`)) {
-			t.Skip()
-		}
 		for round := 0; round < 2; round++ { // segunda ronda: reabrir y continuar
 			l, err := Open(path)
 			if err != nil {

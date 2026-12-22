@@ -53,3 +53,25 @@ func TestCheckAnchor(t *testing.T) {
 		t.Fatal("registro alterado debe fallar")
 	}
 }
+
+func TestAppendReservedKeysOnlyAtTopLevel(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "audit.jsonl")
+	l, err := Open(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	for _, bad := range []map[string]any{{"seq": 1}, {"Seq": 1}, {"PREV": "x"}} {
+		if err := l.Append(bad); err == nil {
+			t.Errorf("%v debía rechazarse", bad)
+		}
+	}
+	for _, ok := range []map[string]any{{"k": "seq"}, {"k": "prev"}, {"nested": map[string]any{"seq": 1, "prev": 2}}} {
+		if err := l.Append(ok); err != nil {
+			t.Errorf("%v no debía rechazarse: %v", ok, err)
+		}
+	}
+	if _, err := Verify(p, Options{}); err != nil {
+		t.Fatal(err)
+	}
+}
