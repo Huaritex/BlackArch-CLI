@@ -112,7 +112,7 @@ Registro de lo que cada fase dejó fuera. Se revisa al final del plan.
 - [ ] Sin tests de mutación ni de propiedades fuera del fuzz.
 
 ## Proceso
-- [ ] Los commits `192eede` y `f6f76f2` (ya publicados) salieron con `huaritex@example.com` porque `.git/config` de este repo tiene ese correo; `f6f76f2` además con el nombre de autor deformado (zsh no separa `env $VAR` en palabras). Decidir: corregir `git config user.email` y/o reescribirlos (requiere force-push).
+- [x] Los commits posteriores a `40817cd` se reescribieron el 2026-12-22 para corregir dos con `huaritex@example.com`, y se cambió `user.email` del repo. GitHub puede seguir sirviendo los objetos antiguos a quien tenga su SHA.
 - [ ] `run --ports ""` y `export --sign --key ""` tratan el valor vacío como ausente (escaneo por defecto / clave por defecto); valorar rechazarlos.
 
 ## Contraste con el plan aprobado (2026-12-22)
