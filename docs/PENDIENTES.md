@@ -114,3 +114,24 @@ Registro de lo que cada fase dejó fuera. Se revisa al final del plan.
 ## Proceso
 - [ ] Los commits `192eede` y `f6f76f2` (ya publicados) salieron con `huaritex@example.com` porque `.git/config` de este repo tiene ese correo; `f6f76f2` además con el nombre de autor deformado (zsh no separa `env $VAR` en palabras). Decidir: corregir `git config user.email` y/o reescribirlos (requiere force-push).
 - [ ] `run --ports ""` y `export --sign --key ""` tratan el valor vacío como ausente (escaneo por defecto / clave por defecto); valorar rechazarlos.
+
+## Contraste con el plan aprobado (2026-12-22)
+El plan se dio por perdido al definir F7 y F8, así que lo entregado no corresponde al F7 aprobado. Las líneas de «F7 — blue team» que dan MITRE e ingesta de logs por descartados quedan sin efecto: estaban en el plan. Cotejo por lectura de código, no exhaustivo.
+
+- [ ] **F1.5 (decisión aprobada, incumplida):** `install` y `playbooks --install` aceptan confirmación por pipe sin `--yes`, sin auditarla, y pasan ese mismo stdin a `sudo pacman`.
+- [ ] F1.4: ventana `not_before`/`not_after` y rechazo explícito de multicast, broadcast y link-local.
+- [ ] F1.6: hashes de scope, autorización y ejecutable nmap en el audit; `report` y `findings list` no verifican la cadena.
+- [ ] F2.2: `doctor` no valida el modelo (y sigue habiendo un modelo por defecto fijo).
+- [ ] F2.3: `show` no quita ANSI cuando stdout no es TTY.
+- [ ] F2.5–F2.9: separar repo/categoría en `show`, marcar servicios adivinados por tabla (`method`/`conf`), evento `evidence_failed`, prefijos en `history compare`, PID y hora en locks (verificar F2.5).
+- [ ] F3: agregar masscan, aircrack-ng, hashcat y john a los playbooks.
+- [ ] F4.1: el paquete exportado no incluye `audit.jsonl`, `scope.json` ni `AUTHORIZATION.md` (solo ancla del audit).
+- [ ] F4.2–F4.6: hallazgos manuales, `findings diff --fail-on`, SARIF/CSV, enriquecimiento CVE offline, IDs estables en reportes.
+- [ ] F5: plantillas `nmap-udp-top`, `http-probe`, `web-content`; `timing`; división de CIDR con exclusiones.
+- [ ] F6.2, F6.4, F6.6, F6.7: nombres de categoría en la TUI, ayuda con `BLACKARCH_AI_PROVIDER`, `explain`, `doctor --fix`.
+- [ ] F6.5: solo hay un diccionario de sinónimos corto (el plan pide ~300 términos).
+- [ ] F7.1–F7.3: resumen PCAP (talkers, DNS, SNI), import de logs Zeek, MITRE ATT&CK en playbooks.
+- [ ] F7.4: `index` dice «experimental» pero sigue en la ayuda principal.
+- [ ] F8: cobertura `cmd` 46,4 % (meta 65) y `tui` 45,8 % (meta 55); sin fuzz de `pcapsummary`; 12 fichas (meta 60); «top 20» y hallazgos de Meridian sin verificar.
+- [ ] F0.4: `release.yml` usa actions por etiqueta (`@v4`, `@v5`, `@v6`), no por SHA.
+- [ ] Hitos: no se etiquetó `v0.2.0` ni posteriores; el criterio de `v0.2.0` (F1 y F2 cerradas) no se cumple.
