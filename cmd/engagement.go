@@ -78,7 +78,7 @@ func init() {
 	verify.Flags().String("expect-head", "", "huella head anotada antes (detecta truncado)")
 	verify.Flags().Int("expect-entries", 0, "número de entradas anotado antes (detecta truncado)")
 	auditCmd := &cobra.Command{Use: "audit", Short: "Integridad del registro de auditoría"}
-	auditCmd.AddCommand(verify)
+	auditCmd.AddCommand(verify, newAuditShowCommand())
 	parent.AddCommand(create, show, auditCmd)
 	parent.AddCommand(newEngagementEvidenceCommands()...)
 	rootCmd.AddCommand(parent)

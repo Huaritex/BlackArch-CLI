@@ -103,7 +103,7 @@ type state struct {
 }
 
 func readState(path string) (state, error) {
-	rep, err := verify(path, Options{})
+	rep, err := verify(path, Options{}, nil)
 	if err != nil {
 		return state{}, fmt.Errorf("auditoría existente inválida, no se continúa: %w", err)
 	}
@@ -126,9 +126,60 @@ type Options struct {
 }
 
 // Verify comprueba la cadena completa del archivo.
-func Verify(path string, opts Options) (Report, error) { return verify(path, opts) }
+// maxReadTotal acota la memoria de Read (verify sí procesa en streaming).
+const maxReadTotal = 64 << 20
 
-func verify(path string, opts Options) (Report, error) {
+func Verify(path string, opts Options) (Report, error) { return verify(path, opts, nil) }
+
+// Read verifica la cadena completa y devuelve cada línea JSON cruda en la
+// misma pasada: lo que devuelve es exactamente lo verificado (sin ventana
+// entre verificar y leer). Si la verificación falla no devuelve líneas.
+func Read(path string) (Report, [][]byte, error) {
+	var lines [][]byte
+	total, tooBig := 0, false
+	rep, err := verify(path, Options{}, func(_ int, raw []byte) {
+		if total += len(raw); total > maxReadTotal {
+			tooBig = true
+			return
+		}
+		lines = append(lines, raw)
+	})
+	if err != nil {
+		return rep, nil, err
+	}
+	if tooBig {
+		return rep, nil, fmt.Errorf("el registro supera %d MiB: use audit verify o filtre antes", maxReadTotal>>20)
+	}
+	return rep, lines, nil
+}
+
+// CheckAnchor comprueba que el registro vivo es íntegro y que extiende un
+// ancla guardada fuera de él (p. ej. la del manifiesto de un export firmado):
+// la línea número entries debe tener exactamente la huella head. Devuelve el
+// informe del registro vivo; las entradas posteriores al ancla son legítimas.
+func CheckAnchor(path string, entries int, head string) (Report, error) {
+	if entries <= 0 || head == "" {
+		return Report{}, errors.New("ancla de auditoría vacía")
+	}
+	var got string
+	rep, err := verify(path, Options{}, func(n int, raw []byte) {
+		if n == entries {
+			got = sum(raw)
+		}
+	})
+	if err != nil {
+		return rep, err
+	}
+	if rep.Entries < entries {
+		return rep, fmt.Errorf("el registro vivo tiene %d entradas y el ancla indica %d (truncado)", rep.Entries, entries)
+	}
+	if !strings.EqualFold(got, head) {
+		return rep, fmt.Errorf("la entrada %d no coincide con el ancla (el registro fue reescrito tras la exportación)", entries)
+	}
+	return rep, nil
+}
+
+func verify(path string, opts Options, visit func(lineNo int, raw []byte)) (Report, error) {
 	f, err := os.Open(path)
 	if os.IsNotExist(err) {
 		if opts.ExpectEntries > 0 || opts.ExpectHead != "" {
@@ -168,6 +219,9 @@ func verify(path string, opts Options) (Report, error) {
 			rep.Legacy++
 			prevHash = sum(raw)
 			rep.Head = prevHash
+			if visit != nil {
+				visit(lineNo, raw)
+			}
 			continue
 		}
 		chainStarted = true
@@ -184,6 +238,9 @@ func verify(path string, opts Options) (Report, error) {
 		rep.lastSeq = lineNo
 		prevHash = sum(raw)
 		rep.Head = prevHash
+		if visit != nil {
+			visit(lineNo, raw)
+		}
 	}
 	if rep.lastSeq == 0 {
 		rep.lastSeq = rep.Entries // la cadena arranca tras las líneas legacy

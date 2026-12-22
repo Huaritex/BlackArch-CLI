@@ -41,7 +41,7 @@ func init() {
 	}, &cobra.Command{
 		Use: "assets", Short: "Inventario de puertos abiertos y observaciones temporalmente indeterminadas",
 		Args: cobra.NoArgs, RunE: runFindingsAssets,
-	})
+	}, newFindingsCheckCommand())
 	rootCmd.AddCommand(command)
 }
 

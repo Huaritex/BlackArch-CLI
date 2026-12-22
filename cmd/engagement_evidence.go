@@ -2,8 +2,11 @@ package cmd
 
 import (
 	"fmt"
+	"path/filepath"
 	"time"
 
+	"github.com/huaritex/blackarch-cli/internal/auditlog"
+	"github.com/huaritex/blackarch-cli/internal/engagement"
 	"github.com/huaritex/blackarch-cli/internal/evidencebundle"
 	"github.com/huaritex/blackarch-cli/internal/signing"
 	"github.com/spf13/cobra"
@@ -90,8 +93,23 @@ func newEngagementEvidenceCommands() []*cobra.Command {
 			if err != nil {
 				return err
 			}
+			auditNote := ""
+			if auditDir, _ := cmd.Flags().GetString("audit"); auditDir != "" {
+				if res.Manifest.Audit == nil {
+					return fmt.Errorf("el paquete no trae ancla de auditoría que comparar")
+				}
+				e, err := engagement.Load(auditDir)
+				if err != nil {
+					return err
+				}
+				live, err := auditlog.CheckAnchor(filepath.Join(e.Dir, "audit.jsonl"), res.Manifest.Audit.Entries, res.Manifest.Audit.Head)
+				if err != nil {
+					return fmt.Errorf("el ancla del paquete no coincide con la auditoría viva: %w", err)
+				}
+				auditNote = fmt.Sprintf("Auditoría viva coherente con el ancla: %d entradas (%d posteriores al export).", live.Entries, live.Entries-res.Manifest.Audit.Entries)
+			}
 			if jsonOutput {
-				return writeJSON(cmd, map[string]any{"verified": true, "signed": res.Signed, "trusted": res.Trusted, "key_id": res.KeyID, "manifest": res.Manifest})
+				return writeJSON(cmd, map[string]any{"verified": true, "signed": res.Signed, "trusted": res.Trusted, "key_id": res.KeyID, "audit_anchor_checked": auditNote != "", "manifest": res.Manifest})
 			}
 			out := cmd.OutOrStdout()
 			fmt.Fprintf(out, "Integridad interna comprobada para %d evidencias.\n", len(res.Manifest.Items))
@@ -106,12 +124,16 @@ func newEngagementEvidenceCommands() []*cobra.Command {
 			if res.Manifest.Audit != nil {
 				fmt.Fprintf(out, "Ancla de auditoría: %d entradas, head %s\n", res.Manifest.Audit.Entries, res.Manifest.Audit.Head)
 			}
+			if auditNote != "" {
+				fmt.Fprintln(out, auditNote)
+			}
 			return nil
 		},
 	}
 	export.Flags().Bool("sign", false, "firma el paquete con ed25519 (clave de \"blackarch-cli keys init\")")
 	export.Flags().String("key", "", "ruta de la clave privada (por defecto ~/.config/blackarch-cli/signing.key)")
 	verify.Flags().String("pubkey", "", "clave pública esperada (PEM); exige que el paquete esté firmado con ella")
+	verify.Flags().String("audit", "", "directorio del engagement: comprueba que su audit.jsonl vivo extiende el ancla del paquete (detecta truncado o reescritura posterior)")
 	verify.Flags().Bool("require-signature", false, "falla si el paquete no está firmado")
 	return []*cobra.Command{provenance, export, verify}
 }

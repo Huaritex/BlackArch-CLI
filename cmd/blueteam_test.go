@@ -1,0 +1,184 @@
+package cmd
+
+import (
+	"bytes"
+	"context"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"testing"
+
+	"github.com/huaritex/blackarch-cli/internal/auditlog"
+	"github.com/huaritex/blackarch-cli/internal/evidencebundle"
+	"github.com/huaritex/blackarch-cli/internal/findings"
+	"github.com/spf13/cobra"
+)
+
+func runSub(t *testing.T, c *cobra.Command, args ...string) (string, error) {
+	t.Helper()
+	out := &bytes.Buffer{}
+	c.SetOut(out)
+	c.SetErr(&bytes.Buffer{})
+	c.SetArgs(args)
+	c.SilenceUsage, c.SilenceErrors = true, true
+	err := c.ExecuteContext(context.Background())
+	return out.String(), err
+}
+
+func appendAudit(t *testing.T, dir string, events ...map[string]any) {
+	t.Helper()
+	l, err := auditlog.Open(filepath.Join(dir, "audit.jsonl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	for _, e := range events {
+		if err := l.Append(e); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestAuditShowTimelineFilterAndTamper(t *testing.T) {
+	jsonOutput = false
+	e, _ := findingsFixture(t)
+	hostile := "192.0.2.9" + hostileOSC52
+	appendAudit(t, e.Dir,
+		map[string]any{"time": "2026-01-02T03:04:05Z", "run_id": "r1", "playbook": "nmap-recon", "target": "192.0.2.5", "step": 1, "status": "started", "confirmation": "yes_flag", "command": []string{"nmap", "-sn", "192.0.2.5"}},
+		map[string]any{"time": "2026-01-02T03:05:00Z", "run_id": "r2", "playbook": "nmap-web", "target": hostile, "status": "failed", "error": "boom"},
+	)
+	out, err := runSub(t, newAuditShowCommand(), e.Dir)
+	if err != nil || !strings.Contains(out, "yes_flag") || !strings.Contains(out, "nmap -sn 192.0.2.5") || !strings.Contains(out, "Cadena consistente: 2 entradas") {
+		t.Fatalf("show: %v\n%s", err, out)
+	}
+	if strings.ContainsAny(out, "\u009d\u009c\x1b") {
+		t.Fatalf("la salida no debe llevar caracteres de control: %q", out)
+	}
+	out, err = runSub(t, newAuditShowCommand(), e.Dir, "--run", "r2")
+	if err != nil || strings.Contains(out, "nmap-recon") || !strings.Contains(out, "nmap-web") {
+		t.Fatalf("--run: %v\n%s", err, out)
+	}
+	if out, err = runSub(t, newAuditShowCommand(), e.Dir, "--last", "1"); err != nil || strings.Contains(out, "nmap-recon") {
+		t.Fatalf("--last: %v\n%s", err, out)
+	}
+	if _, err = runSub(t, newAuditShowCommand(), e.Dir, "--last", "-1"); err == nil {
+		t.Fatal("--last negativo debe fallar")
+	}
+
+	path := filepath.Join(e.Dir, "audit.jsonl")
+	data, _ := os.ReadFile(path)
+	if err := os.WriteFile(path, []byte(strings.Replace(string(data), "nmap-recon", "nmap-xxxxx", 1)), 0600); err != nil {
+		t.Fatal(err)
+	}
+	out, err = runSub(t, newAuditShowCommand(), e.Dir)
+	if err == nil || !strings.Contains(err.Error(), "NO íntegra") || strings.Contains(out, "nmap-web") {
+		t.Fatalf("un registro alterado no debe mostrarse: %v\n%s", err, out)
+	}
+}
+
+func TestEvidenceVerifyAuditAnchor(t *testing.T) {
+	jsonOutput = false
+	e, xml := findingsFixture(t)
+	c, _ := commandIO("")
+	c.Flags().String("engagement", e.Dir, "")
+	if err := runFindingsImport(c, []string{xml}); err != nil {
+		t.Fatal(err)
+	}
+	appendAudit(t, e.Dir, map[string]any{"status": "started", "run_id": "r1"}, map[string]any{"status": "done", "run_id": "r1"})
+	zipPath := filepath.Join(t.TempDir(), "b.zip")
+	if _, err := evidencebundle.Export(context.Background(), e.Dir, zipPath); err != nil {
+		t.Fatal(err)
+	}
+	verify := func() (string, error) {
+		var v *cobra.Command
+		for _, sub := range newEngagementEvidenceCommands() {
+			if strings.HasPrefix(sub.Use, "verify") {
+				v = sub
+			}
+		}
+		return runSub(t, v, zipPath, "--audit", e.Dir)
+	}
+	if out, err := verify(); err != nil || !strings.Contains(out, "coherente con el ancla") {
+		t.Fatalf("ancla válida: %v\n%s", err, out)
+	}
+	appendAudit(t, e.Dir, map[string]any{"status": "later", "run_id": "r2"}) // crecer es legítimo
+	if out, err := verify(); err != nil || !strings.Contains(out, "1 posteriores") {
+		t.Fatalf("auditoría con entradas nuevas: %v\n%s", err, out)
+	}
+	path := filepath.Join(e.Dir, "audit.jsonl")
+	ls := strings.Split(strings.TrimSuffix(mustRead(t, path), "\n"), "\n")
+	if err := os.WriteFile(path, []byte(strings.Join(ls[:1], "\n")+"\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := verify(); err == nil || !strings.Contains(err.Error(), "truncado") {
+		t.Fatalf("truncado debe detectarse: %v", err)
+	}
+}
+
+func mustRead(t *testing.T, p string) string {
+	t.Helper()
+	b, err := os.ReadFile(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
+func TestFindingsCheckAllowPorts(t *testing.T) {
+	jsonOutput = false
+	e, xml := findingsFixture(t)
+	c, _ := commandIO("")
+	c.Flags().String("engagement", e.Dir, "")
+	if err := runFindingsImport(c, []string{xml}); err != nil {
+		t.Fatal(err)
+	}
+	assets, err := findings.Assets(context.Background(), e.Dir)
+	if err != nil || len(assets.Assets) == 0 || len(assets.Assets[0].OpenPorts) == 0 {
+		t.Fatalf("el fixture debe tener puertos abiertos: %+v %v", assets, err)
+	}
+	run := func(args ...string) (string, error) {
+		cc := newFindingsCheckCommand()
+		cc.Flags().String("engagement", e.Dir, "")
+		return runSub(t, cc, args...)
+	}
+	if _, err := run(); err == nil || !strings.Contains(err.Error(), "--allow-ports") {
+		t.Fatalf("sin --allow-ports debe fallar: %v", err)
+	}
+	if _, err := run("--allow-ports", "22;id"); err == nil {
+		t.Fatal("lista inválida debe fallar")
+	}
+	out, err := run("--allow-ports", "none")
+	if err == nil || !strings.Contains(err.Error(), "fuera de la lista") || !strings.Contains(out, "HOST") {
+		t.Fatalf("none debe marcar infracciones: %v\n%s", err, out)
+	}
+	var ports []string
+	for _, p := range assets.Assets[0].OpenPorts {
+		ports = append(ports, strconv.Itoa(p.Port))
+	}
+	if out, err = run("--allow-ports", strings.Join(ports, ",")); err != nil || !strings.Contains(out, "Fuera de la lista: 0") {
+		t.Fatalf("todos permitidos: %v\n%s", err, out)
+	}
+}
+
+func TestFindingsCheckEmptyInventoryFailsAndStrict(t *testing.T) {
+	jsonOutput = false
+	e, xml := findingsFixture(t)
+	run := func(args ...string) error {
+		cc := newFindingsCheckCommand()
+		cc.Flags().String("engagement", e.Dir, "")
+		_, err := runSub(t, cc, args...)
+		return err
+	}
+	if err := run("--allow-ports", "22"); err == nil || !strings.Contains(err.Error(), "no hay observaciones") {
+		t.Fatalf("inventario vacío debe fallar: %v", err)
+	}
+	c, _ := commandIO("")
+	c.Flags().String("engagement", e.Dir, "")
+	if err := runFindingsImport(c, []string{xml}); err != nil {
+		t.Fatal(err)
+	}
+	if err := run("--allow-ports", "1-65535", "--strict"); err != nil {
+		t.Fatalf("todo permitido y sin indeterminados: %v", err)
+	}
+}

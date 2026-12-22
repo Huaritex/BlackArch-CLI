@@ -64,7 +64,7 @@ Registro de lo que cada fase dejó fuera. Se revisa al final del plan.
 - [ ] No hay rotación ni revocación de claves, ni cadena de confianza; la clave pública se distribuye a mano.
 - [ ] La clave privada va en claro (PKCS#8 sin passphrase, protegida solo por 0600). Valorar cifrado con passphrase.
 - [ ] No hay sello de tiempo: la firma no prueba cuándo se firmó (solo `stored_at`/`scan_time` declarados).
-- [ ] `verify` no compara el ancla de auditoría con el `audit.jsonl` vivo (falta `engagement audit verify --bundle <zip>`).
+- [x] (resuelto en F7) `evidence verify --audit <dir>` compara el ancla con el registro vivo.
 - [ ] Un paquete sin firma sigue siendo aceptado por defecto en `verify`; solo `--require-signature`/`--pubkey` lo rechazan.
 - [ ] Test de punta a punta por CLI de `keys init`/`export --sign`/`verify` (solo manual + tests de paquete).
 - [ ] Un ZIP con `manifest.sig` pero ya sin firmar reutilizable por un atacante en otro manifiesto idéntico: sin riesgo (se firma el contenido), pero la firma no liga el paquete a un engagement concreto; añadir engagement ID al manifiesto.
@@ -85,3 +85,13 @@ Registro de lo que cada fase dejó fuera. Se revisa al final del plan.
 - [ ] `doctor` no valida el modelo configurado (`doctor --online`): no hecho en F6, sin alcance acordado (requiere red y gasta crédito).
 - [ ] `list`, `favorites` y `compare` no muestran el origen.
 - [ ] El aviso de fallo de IA en la TUI usa el proveedor por defecto (`assist.Recommender` con `translate.New`), no `--provider`, igual que antes.
+
+## F7 — blue team
+- [ ] `findings check` usa una lista global de puertos permitidos; no hay línea base por host/segmento ni archivo de política versionable.
+- [ ] No hay mapeo a MITRE ATT&CK ni a CVE: se descartó para no inventar datos; requiere una fuente curada y versionada.
+- [ ] No hay ingesta de logs de defensa (auth.log, Zeek, Suricata): fuera del alcance de una CLI de catálogo/engagement; valorar como proyecto aparte.
+- [ ] `audit show` carga el registro en memoria con tope de 64 MiB (error si lo supera); sin modo streaming.
+- [ ] `audit.jsonl` como FIFO/symlink: `Verify`/`Read` no comprueban que sea archivo regular (solo `Open` lo hace); preexistente.
+- [ ] Una regla de puertos sin protocolo (`22`) también permite sctp/ip.
+- [ ] `--audit` en `verify` exige el directorio del engagement; no compara contra un `head` impreso en papel (eso sigue siendo `audit verify --expect-head`).
+- [ ] `findings check` solo ve lo importado: un puerto que ningún escaneo cubrió no es "limpio"; no hay aviso de cobertura (qué hosts/puertos se escanearon).

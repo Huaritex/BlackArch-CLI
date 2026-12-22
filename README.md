@@ -116,6 +116,14 @@ líneas, o editar solo la última, solo se detecta anclando fuera del equipo el
 `--expect-head` y `--expect-entries`. Si la cadena está rota, `run` se niega a
 continuar sobre ese engagement.
 
+`engagement audit show ./lab [--run <id>] [--last N] [--json]` lista la línea de
+tiempo (hora UTC, plantilla, objetivo, estado, cómo se confirmó y el comando
+exacto) y solo si la cadena se verificó en esa misma pasada. Para detectar el
+truncado sin anotar nada aparte, `engagement evidence verify paquete.zip --audit
+./lab` compara el ancla del paquete (mejor si está firmado y se pasa `--pubkey`)
+con el `audit.jsonl` vivo: debe tener esa entrada con esa huella; crecer después
+del export es legítimo, truncar o reescribir no.
+
 El directorio padre debe existir; un engagement existente no se sobrescribe.
 Se crean `scope.json`, `AUTHORIZATION.md` y `artifacts/`, con directorios 0700
 y archivos 0600. La nota registra la autorización declarada por el operador.
@@ -188,6 +196,12 @@ blackarch-cli findings diff SHA_ANTES SHA_DESPUES --engagement ./lab --json
 o ambas coinciden, indica cronología ambigua. Si las fechas de escaneo dan el
 orden contrario, indica cronología invertida. El JSON incluye `chronology` y
 `warnings`. Una fecha de importación registra el archivado del XML.
+
+`findings check --engagement ./lab --allow-ports 22,80/tcp,8000-8100,53/udp` compara el
+inventario con una lista permitida (global, no por host; `none` = ninguno) y
+termina con error si hay puertos abiertos fuera de ella: sirve como control de
+deriva de exposición en CI o tras un cambio. Los puertos indeterminados se
+informan aparte; no cuentan como infracción ni como limpios.
 
 En `findings assets --engagement ./lab`, cada puerto considera las observaciones
 con la fecha de escaneo más reciente y todas las observaciones sin fecha de
