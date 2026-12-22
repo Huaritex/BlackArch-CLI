@@ -137,5 +137,6 @@ El plan se dio por perdido al definir F7 y F8, así que lo entregado no correspo
 - [ ] F7.1–F7.3: resumen PCAP (talkers, DNS, SNI), import de logs Zeek, MITRE ATT&CK en playbooks.
 - [ ] F7.4: `index` dice «experimental» pero sigue en la ayuda principal.
 - [ ] F8: cobertura `cmd` 46,4 % (meta 65) y `tui` 45,8 % (meta 55); sin fuzz de `pcapsummary`; 12 fichas (meta 60); «top 20» y hallazgos de Meridian sin verificar.
-- [ ] F0.4: `release.yml` usa actions por etiqueta (`@v4`, `@v5`, `@v6`), no por SHA.
+- [x] F0.4: todas las actions fijadas por SHA (lo comprueba `workflows_test.go`).
+- [ ] `release.yml` sigue usando GoReleaser `~> v2` (versión no fijada) y no se ha probado desde el cambio: solo corre al publicar un tag.
 - [ ] Hitos: no se etiquetó `v0.2.0` ni posteriores; el criterio de `v0.2.0` (F1 y F2 cerradas) no se cumple.
