@@ -3,6 +3,8 @@ package engagement
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -88,6 +90,9 @@ type Engagement struct {
 	Dir           string `json:"directory"`
 	Scope         Scope  `json:"scope"`
 	Authorization string `json:"authorization"`
+	// Huellas de los bytes de scope.json y AUTHORIZATION.md que Load leyó.
+	ScopeSHA256         string `json:"-"`
+	AuthorizationSHA256 string `json:"-"`
 }
 
 func prefix(value string) (netip.Prefix, error) {
@@ -347,13 +352,17 @@ func Load(dir string) (*Engagement, error) {
 	if err != nil {
 		return nil, err
 	}
-	scope, parseErr := parseScope(file, true)
+	data, readErr := io.ReadAll(io.LimitReader(file, maxDocumentSize+1))
 	closeErr := file.Close()
-	if parseErr != nil {
-		return nil, parseErr
+	if readErr != nil {
+		return nil, readErr
 	}
 	if closeErr != nil {
 		return nil, closeErr
+	}
+	scope, err := parseScope(bytes.NewReader(data), true)
+	if err != nil {
+		return nil, err
 	}
 	notePath := filepath.Join(absolute, "AUTHORIZATION.md")
 	if err := privateRegular(notePath); err != nil {
@@ -375,5 +384,10 @@ func Load(dir string) (*Engagement, error) {
 	if authorization == "" || len(note) > maxDocumentSize {
 		return nil, errors.New("nota de autorización vacía o demasiado grande")
 	}
-	return &Engagement{Dir: absolute, Scope: scope, Authorization: authorization}, nil
+	return &Engagement{Dir: absolute, Scope: scope, Authorization: authorization, ScopeSHA256: digest(data), AuthorizationSHA256: digest(note)}, nil
+}
+
+func digest(data []byte) string {
+	sum := sha256.Sum256(data)
+	return hex.EncodeToString(sum[:])
 }

@@ -192,6 +192,10 @@ func CheckAnchor(path string, entries int, head string) (Report, error) {
 }
 
 func verify(path string, opts Options, visit func(lineNo int, raw []byte)) (Report, error) {
+	// Un FIFO bloquearía la lectura indefinidamente.
+	if info, err := os.Lstat(path); err == nil && !info.Mode().IsRegular() {
+		return Report{}, errors.New("audit.jsonl no es un archivo regular")
+	}
 	f, err := os.Open(path)
 	if os.IsNotExist(err) {
 		if opts.ExpectEntries > 0 || opts.ExpectHead != "" {

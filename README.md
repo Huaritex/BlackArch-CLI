@@ -117,6 +117,14 @@ redirección (`yes | blackarch-cli run ...`) se rechaza; para automatizar usa
 `--yes`, que confirma todos los pasos y queda registrado como
 `"confirmation":"yes_flag"` en `audit.jsonl` (los interactivos, `"interactive"`).
 
+Cada evento de `audit.jsonl` lleva la huella SHA256 de `scope.json` y de
+`AUTHORIZATION.md`, las excepciones aceptadas (`scope_overrides`) y, en cada
+paso, la ruta y huella del `nmap` lanzado. `report` y `findings list` verifican
+la cadena antes de mostrar nada: si está rota terminan con error, salvo
+`--ignore-audit`, que deja el aviso en la salida. Esto no detecta el borrado del
+registro entero ni el truncado de sus últimas líneas (para eso,
+`audit verify --expect-head` o un export firmado).
+
 **Paquetes firmados.** `blackarch-cli keys init` genera un par ed25519 en
 `~/.config/blackarch-cli/` (`signing.key` 0600, `signing.pub`); nunca sobrescribe.
 `engagement export <dir> <zip> --sign` añade `manifest.sig`, una firma sobre los

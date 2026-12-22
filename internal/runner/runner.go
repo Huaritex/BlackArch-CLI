@@ -5,6 +5,7 @@ import (
 	"bufio"
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -12,7 +13,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"reflect"
 	"strings"
 	"time"
 
@@ -40,6 +40,34 @@ func (ProcessExecutor) Run(ctx context.Context, name string, args []string, dir 
 	return process.Run()
 }
 
+// resolver lo implementan los ejecutores que pueden fijar qué binario van a
+// lanzar antes de lanzarlo.
+type resolver interface {
+	Resolve(name string) (path, sha string, err error)
+}
+
+// Resolve localiza name en PATH y calcula la huella de su contenido.
+func (ProcessExecutor) Resolve(name string) (string, string, error) {
+	found, err := exec.LookPath(name)
+	if err != nil {
+		return "", "", err
+	}
+	path, err := filepath.Abs(found)
+	if err != nil {
+		return "", "", err
+	}
+	file, err := os.Open(path)
+	if err != nil {
+		return "", "", fmt.Errorf("leer %s: %w", path, err)
+	}
+	defer file.Close()
+	hash := sha256.New()
+	if _, err := io.Copy(hash, file); err != nil {
+		return "", "", fmt.Errorf("leer %s: %w", path, err)
+	}
+	return path, hex.EncodeToString(hash.Sum(nil)), nil
+}
+
 type Event struct {
 	Time     time.Time `json:"time"`
 	RunID    string    `json:"run_id"`
@@ -53,6 +81,15 @@ type Event struct {
 	// Confirmation indica cómo se autorizó el paso: "interactive" (respuesta
 	// leída por el runner) o "yes_flag" (--yes, sin pregunta).
 	Confirmation string `json:"confirmation,omitempty"`
+	// Huellas del alcance y la autorización vigentes en esta ejecución.
+	ScopeSHA256         string `json:"scope_sha256,omitempty"`
+	AuthorizationSHA256 string `json:"authorization_sha256,omitempty"`
+	// ScopeOverrides lista las excepciones aceptadas al crear el engagement.
+	ScopeOverrides []string `json:"scope_overrides,omitempty"`
+	// Executable es la ruta absoluta lanzada en el paso y ExecutableSHA256 su
+	// contenido justo antes de lanzarla.
+	Executable       string `json:"executable,omitempty"`
+	ExecutableSHA256 string `json:"executable_sha256,omitempty"`
 }
 
 type Result struct {
@@ -132,7 +169,14 @@ func (r Runner) Run(ctx context.Context, dir, slug, target string, stdin io.Read
 	if r.AssumeYes {
 		confirmation = "yes_flag"
 	}
-	event := Event{RunID: result.RunID, Playbook: slug, Target: target, Status: "started", Confirmation: confirmation}
+	event := Event{RunID: result.RunID, Playbook: slug, Target: target, Status: "started", Confirmation: confirmation,
+		ScopeSHA256: e.ScopeSHA256, AuthorizationSHA256: e.AuthorizationSHA256}
+	if e.Scope.AllowLargeScope {
+		event.ScopeOverrides = append(event.ScopeOverrides, "large_scope")
+	}
+	if e.Scope.AllowSpecialRanges {
+		event.ScopeOverrides = append(event.ScopeOverrides, "special_ranges")
+	}
 	if err := logger.write(event); err != nil {
 		return result, err
 	}
@@ -179,7 +223,7 @@ func (r Runner) Run(ctx context.Context, dir, slug, target string, stdin io.Read
 		if err != nil {
 			return result, finish("failed", err)
 		}
-		if !reflect.DeepEqual(current.Scope, e.Scope) || current.Authorization != e.Authorization {
+		if current.ScopeSHA256 != e.ScopeSHA256 || current.AuthorizationSHA256 != e.AuthorizationSHA256 {
 			return result, finish("failed", errors.New("alcance o autorización cambiaron durante la ejecución"))
 		}
 		if err := current.Scope.Allows(target); err != nil {
@@ -190,6 +234,14 @@ func (r Runner) Run(ctx context.Context, dir, slug, target string, stdin io.Read
 		}
 		if err := ctx.Err(); err != nil {
 			return result, finish("cancelled", err)
+		}
+		executable := step.Executable
+		if binary, ok := executor.(resolver); ok {
+			path, sha, err := binary.Resolve(step.Executable)
+			if err != nil {
+				return result, finish("failed", err)
+			}
+			executable, event.Executable, event.ExecutableSHA256 = path, path, sha
 		}
 		xml, err := os.OpenFile(filepath.Join(e.Dir, relative), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
 		if err != nil {
@@ -213,7 +265,7 @@ func (r Runner) Run(ctx context.Context, dir, slug, target string, stdin io.Read
 		if e.Scope.NotAfter != nil {
 			stepCtx, cancel = context.WithDeadline(ctx, *e.Scope.NotAfter)
 		}
-		processErr := executor.Run(stepCtx, step.Executable, args, e.Dir, io.MultiWriter(output, stdout), io.MultiWriter(output, stderr))
+		processErr := executor.Run(stepCtx, executable, args, e.Dir, io.MultiWriter(output, stdout), io.MultiWriter(output, stderr))
 		if processErr != nil && ctx.Err() == nil && errors.Is(stepCtx.Err(), context.DeadlineExceeded) {
 			processErr = fmt.Errorf("la ventana de autorización terminó durante el paso: %w", processErr)
 		}
@@ -232,6 +284,6 @@ func (r Runner) Run(ctx context.Context, dir, slug, target string, stdin io.Read
 			result.Imports = append(result.Imports, importArtifact(ctx, e.Dir, relative))
 		}
 	}
-	event.Step, event.Command, event.Artifact = 0, nil, ""
+	event.Step, event.Command, event.Artifact, event.Executable, event.ExecutableSHA256 = 0, nil, "", "", ""
 	return result, finish("completed", nil)
 }

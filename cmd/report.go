@@ -22,6 +22,7 @@ func init() {
 	command.Flags().Bool("include-provenance", false, "incluye las declaraciones de las evidencias seleccionadas")
 	command.Flags().Bool("include-pcap", false, "incluye resúmenes PCAP archivados")
 	command.Flags().String("output", "", "archivo nuevo para Markdown (por defecto stdout)")
+	command.Flags().Bool("ignore-audit", false, ignoreAuditUsage)
 	rootCmd.AddCommand(command)
 }
 func runReport(cmd *cobra.Command, args []string) error {
@@ -42,6 +43,10 @@ func runReport(cmd *cobra.Command, args []string) error {
 	}
 	if len(args) != 0 && (before != "" || includePCAP || includeProvenance) {
 		return fmt.Errorf("la comparación, los resúmenes archivados y la procedencia requieren un reporte consolidado")
+	}
+	auditWarning, err := requireIntactAudit(cmd, e.Dir)
+	if err != nil {
+		return err
 	}
 	var markdown string
 	var result map[string]any
@@ -96,6 +101,10 @@ func runReport(cmd *cobra.Command, args []string) error {
 		}
 		markdown = findings.Markdown(scan, filepath.Base(e.Dir))
 		result = map[string]any{"scan": scan, "markdown": markdown}
+	}
+	if auditWarning != "" {
+		markdown = "> **Aviso.** " + auditWarning + "\n\n" + markdown
+		result["markdown"], result["audit_warning"] = markdown, auditWarning
 	}
 	if err := cmd.Context().Err(); err != nil {
 		return err

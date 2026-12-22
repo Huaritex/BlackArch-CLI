@@ -22,7 +22,7 @@ Registro de lo que cada fase dejó fuera. Se revisa al final del plan.
 ## F1.4 — límites de alcance
 - [x] Ventana de validez (`not_before` / `not_after`) del scope: implementada.
 - [ ] Engagements existentes con alcance > /16 o > /112 (p. ej. IPv6 /64) dejan de cargar; no hay comando de migración. Evaluar `engagement migrate` o un mensaje más guiado en `Load`.
-- [ ] El override se registra en `scope.json` y `AUTHORIZATION.md`, pero aún no en `audit.jsonl` (entra con F1.6).
+- [x] El override se registra también en `audit.jsonl` (`scope_overrides`).
 - [ ] `evidencebundle` valida el scope del manifiesto con `Validate()`: un bundle viejo con alcance grande no verifica; decidir si el verificador debe aceptarlo.
 
 ## F1.5 — confirmación y `--yes`
@@ -122,7 +122,9 @@ El plan se dio por perdido al definir F7 y F8, así que lo entregado no correspo
 - [ ] `install-audit.jsonl` no tiene comando de verificación ni de consulta (`engagement audit` solo abre engagements).
 - [x] F1.4: ventana `not_before`/`not_after`, rangos especiales solo con `--allow-special-ranges` y número de direcciones en `run --dry-run`.
 - [ ] Un engagement ya creado con un objetivo en rango especial deja de cargar; no hay comando de migración.
-- [ ] F1.6: hashes de scope, autorización y ejecutable nmap en el audit; `report` y `findings list` no verifican la cadena.
+- [x] F1.6: el audit registra huellas de scope, autorización y nmap; `report` y `findings list` verifican la cadena (`--ignore-audit` para forzar).
+- [ ] `findings assets/check/diff/scans` y `export` no aplican el mismo criterio que `report` (`export` ya se niega con la cadena rota; los demás no la miran).
+- [ ] La huella de nmap se calcula justo antes de lanzarlo: no cubre un reemplazo entre ambos instantes ni las librerías o scripts NSE que cargue.
 - [ ] F2.2: `doctor` no valida el modelo (y sigue habiendo un modelo por defecto fijo).
 - [ ] F2.3: `show` no quita ANSI cuando stdout no es TTY.
 - [ ] F2.5–F2.9: separar repo/categoría en `show`, marcar servicios adivinados por tabla (`method`/`conf`), evento `evidence_failed`, prefijos en `history compare`, PID y hora en locks (verificar F2.5).

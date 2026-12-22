@@ -11,6 +11,7 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/huaritex/blackarch-cli/internal/engagement"
 	"github.com/huaritex/blackarch-cli/internal/findings"
 	"github.com/huaritex/blackarch-cli/internal/input"
 	"github.com/huaritex/blackarch-cli/internal/textsafe"
@@ -24,13 +25,15 @@ func init() {
 			"con sus evidencias. Los puertos abiertos no se clasifican como vulnerabilidades.",
 	}
 	command.PersistentFlags().String("engagement", "", "directorio del engagement (obligatorio)")
+	list := &cobra.Command{
+		Use: "list", Short: "Lista observaciones y referencias a evidencias importadas",
+		Args: cobra.NoArgs, RunE: runFindingsList,
+	}
+	list.Flags().Bool("ignore-audit", false, ignoreAuditUsage)
 	command.AddCommand(&cobra.Command{
 		Use: "import <nmap.xml>", Short: "Guarda evidencia validada, sin duplicar el mismo XML",
 		Args: cobra.ExactArgs(1), RunE: runFindingsImport,
-	}, &cobra.Command{
-		Use: "list", Short: "Lista observaciones y referencias a evidencias importadas",
-		Args: cobra.NoArgs, RunE: runFindingsList,
-	}, &cobra.Command{
+	}, list, &cobra.Command{
 		Use: "scans", Short: "Lista fechas, origen y SHA256 de los escaneos archivados",
 		Args: cobra.NoArgs, RunE: runFindingsScans,
 	}, &cobra.Command{
@@ -74,12 +77,25 @@ func runFindingsList(cmd *cobra.Command, _ []string) error {
 	if err != nil {
 		return err
 	}
+	// Cargar primero: un directorio que no es un engagement no debe dar un
+	// diagnóstico de auditoría.
+	e, err := engagement.Load(dir)
+	if err != nil {
+		return err
+	}
+	auditWarning, err := requireIntactAudit(cmd, e.Dir)
+	if err != nil {
+		return err
+	}
 	collection, err := findings.List(cmd.Context(), dir)
 	if err != nil {
 		return fmt.Errorf("listar hallazgos: %w", err)
 	}
 	if jsonOutput {
-		return writeJSON(cmd, collection)
+		return writeJSON(cmd, struct {
+			findings.Collection
+			AuditWarning string `json:"audit_warning,omitempty"`
+		}{collection, auditWarning})
 	}
 	rows := make([][]string, 0, len(collection.Findings))
 	for _, finding := range collection.Findings {
