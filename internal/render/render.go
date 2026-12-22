@@ -6,6 +6,7 @@ import (
 
 	"github.com/charmbracelet/glamour"
 	"github.com/charmbracelet/glamour/styles"
+	"github.com/huaritex/blackarch-cli/internal/textsafe"
 	"github.com/huaritex/blackarch-cli/internal/theme"
 )
 
@@ -41,12 +42,15 @@ func markdown(content string, width int, plain bool) (string, error) {
 		return "", fmt.Errorf("render: crear renderer de markdown: %w", err)
 	}
 
-	out, err := renderer.Render(content)
+	out, err := renderer.Render(neutralizeReferences(content))
 	if err != nil {
 		return "", fmt.Errorf("render: renderizar markdown: %w", err)
 	}
 
-	return out, nil
+	if plain {
+		return textsafe.Sanitize(out), nil
+	}
+	return onlyStyles(out), nil
 }
 
 // colorDisabled respeta NO_COLOR (no vacío, según no-color.org) y el tema
