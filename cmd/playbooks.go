@@ -1,10 +1,8 @@
 package cmd
 
 import (
-	"bufio"
 	"errors"
 	"fmt"
-	"github.com/huaritex/blackarch-cli/internal/input"
 	"strconv"
 	"strings"
 
@@ -41,10 +39,14 @@ var playbooksCmd = &cobra.Command{
 
 func init() {
 	playbooksCmd.Flags().BoolVar(&playbooksInstall, "install", false, "instala todas las herramientas del playbook (requiere <slug>)")
+	playbooksCmd.Flags().Bool("yes", false, "con --install, omite la pregunta previa (obligatorio si stdin no es una terminal)")
 	rootCmd.AddCommand(playbooksCmd)
 }
 
 func runPlaybooks(cmd *cobra.Command, args []string) error {
+	if yes, _ := cmd.Flags().GetBool("yes"); yes && !playbooksInstall {
+		return fmt.Errorf("--yes solo se usa con --install")
+	}
 	if jsonOutput && playbooksInstall {
 		return fmt.Errorf("--install requiere interacción; quitá --json")
 	}
@@ -208,21 +210,9 @@ func installPlaybookTools(cmd *cobra.Command, toolNames []string) error {
 
 	fmt.Fprintln(out)
 	fmt.Fprintf(out, "Se van a instalar %d herramientas: %s\n\n", len(toolNames), strings.Join(toolNames, ", "))
-	fmt.Fprint(out, "¿Instalar todas vía pacman? [y/N]: ")
-
-	reader := bufio.NewReader(cmd.InOrStdin())
-	response, readErr := input.ReadLine(cmd.Context(), reader)
-	if readErr != nil {
-		return fmt.Errorf("leer confirmación: %w", readErr)
-	}
-	response = strings.TrimSpace(strings.ToLower(response))
-	if response != "y" && response != "s" && response != "si" && response != "yes" {
-		fmt.Fprintln(out, "Instalación cancelada.")
-		return nil
-	}
-
-	fmt.Fprintln(out)
-	if err := install.RunInteractiveMulti(cmd.Context(), toolNames, reader, out, cmd.ErrOrStderr()); err != nil {
+	assumeYes, _ := cmd.Flags().GetBool("yes")
+	installed, err := confirmAndInstall(cmd, toolNames, "¿Instalar todas vía pacman? [y/N]: ", assumeYes)
+	if err != nil || !installed {
 		return err
 	}
 

@@ -1,11 +1,8 @@
 package cmd
 
 import (
-	"bufio"
 	"errors"
 	"fmt"
-	"github.com/huaritex/blackarch-cli/internal/input"
-	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -21,13 +18,17 @@ var installCmd = &cobra.Command{
 		"Antes de instalar muestra el nombre y la descripción de la\n" +
 		"herramienta y pide confirmación; sudo pedirá tu contraseña por la\n" +
 		"terminal como de costumbre. Requiere pacman y sudo disponibles\n" +
-		"(Arch/BlackArch Linux).",
+		"(Arch/BlackArch Linux). Las confirmaciones por tubería no se aceptan:\n" +
+		"--yes omite solo la pregunta de blackarch-cli, nunca las de sudo o\n" +
+		"pacman. Cada instalación queda en install-audit.jsonl, dentro del\n" +
+		"directorio de configuración.",
 	Example: "  blackarch-cli install cupp",
 	Args:    cobra.ExactArgs(1),
 	RunE:    runInstall,
 }
 
 func init() {
+	installCmd.Flags().Bool("yes", false, "omite la pregunta previa (obligatorio si stdin no es una terminal); sudo y pacman siguen confirmando en la terminal")
 	rootCmd.AddCommand(installCmd)
 }
 
@@ -65,21 +66,9 @@ func runInstall(cmd *cobra.Command, args []string) error {
 		fmt.Fprintln(out, "Repositorio: repos oficiales de Arch (no es un paquete de BlackArch).")
 	}
 	fmt.Fprintln(out)
-	fmt.Fprint(out, "¿Instalar vía pacman? [y/N]: ")
-
-	reader := bufio.NewReader(cmd.InOrStdin())
-	response, readErr := input.ReadLine(cmd.Context(), reader)
-	if readErr != nil {
-		return fmt.Errorf("leer confirmación: %w", readErr)
-	}
-	response = strings.TrimSpace(strings.ToLower(response))
-	if response != "y" && response != "s" && response != "si" && response != "yes" {
-		fmt.Fprintln(out, "Instalación cancelada.")
-		return nil
-	}
-
-	fmt.Fprintln(out)
-	if err := install.RunInteractive(ctx, tool.Name, reader, out, cmd.ErrOrStderr()); err != nil {
+	assumeYes, _ := cmd.Flags().GetBool("yes")
+	installed, err := confirmAndInstall(cmd, []string{tool.Name}, "¿Instalar vía pacman? [y/N]: ", assumeYes)
+	if err != nil || !installed {
 		return err
 	}
 

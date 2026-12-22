@@ -147,7 +147,10 @@ Go mínimo 1.26.0; CI compila Linux amd64/arm64 con CGO_ENABLED=0.
 `--json` es salida estructurada de comandos no interactivos. Los errores
 retornan estado fallido; los comandos no deben imprimir éxito para un error.
 La instalación TUI cede la terminal con tea.ExecProcess y no recoge contraseñas.
-No reintroducir bypasses de confirmación de pacman.
+No reintroducir bypasses de confirmación de pacman: `--yes` omite solo la
+pregunta de la CLI y no es `--noconfirm`. El stdin de sudo/pacman es siempre la
+terminal, nunca el de la CLI. Las instalaciones se registran en
+`install-audit.jsonl`.
 
 `BLACKARCH_AI_PROVIDER` selecciona OpenRouter, Claude, Codex o auto. Los
 adaptadores CLI reciben prompts por stdin con herramientas restringidas;

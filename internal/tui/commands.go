@@ -2,6 +2,7 @@ package tui
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -104,7 +105,17 @@ func startInstallCmd(ctx context.Context, names []string) tea.Cmd {
 	if err != nil {
 		return func() tea.Msg { return installDoneMsg{err: err} }
 	}
-	return tea.ExecProcess(process, func(err error) tea.Msg { return installDoneMsg{err: err} })
+	// Se registra al ejecutar el comando, no al construirlo. La confirmación
+	// fue una tecla en la TUI, y Bubble Tea entrega la terminal como stdin.
+	return func() tea.Msg {
+		finish, err := install.BeginAudit(names, install.ConfirmInteractive, "tui")
+		if err != nil {
+			return installDoneMsg{err: err}
+		}
+		return tea.ExecProcess(process, func(err error) tea.Msg {
+			return installDoneMsg{err: errors.Join(err, finish(err))}
+		})()
+	}
 }
 
 // askCmd resuelve una consulta en lenguaje natural de forma asíncrona (ver

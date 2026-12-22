@@ -34,9 +34,9 @@ que respalda la respuesta del asistente local.
 | `search <query> [--category <category>] [--origin blackarch\|arch]` | Búsqueda local de texto completo; la tabla incluye la columna ORIGEN. |
 | `categories` | Categorías y cantidades. |
 | `show <tool> [--no-translate] [--raw]` | Metadatos y documentación, con traducción opcional. |
-| `install <tool>` | Instalación con confirmación de la CLI y de pacman. |
+| `install <tool> [--yes]` | Instalación con confirmación de la CLI y de pacman. |
 | `favorites [--remove <tool>]` | Favoritos persistentes. |
-| `playbooks [slug] [--install]` | Colecciones curadas e instalación de sus herramientas. |
+| `playbooks [slug] [--install [--yes]]` | Colecciones curadas e instalación de sus herramientas. |
 | `status [playbook]` | Instaladas/faltantes, interfaces y capacidad WiFi. |
 | `engagement init <dir> --scope <file> --authorization <nota>` | Crea un espacio privado nuevo. |
 | `engagement show <dir>` | Consulta alcance y autorización. |
@@ -52,6 +52,14 @@ JSON, sin tablas, estilos ni spinner. Los errores van a stderr y devuelven
 código distinto de cero; con `--json`, el diagnóstico usa `{"error":"..."}`.
 `browse`, `install`, `playbooks --install` y `run` sin `--dry-run` requieren
 interacción y rechazan `--json`. `run --dry-run --json` devuelve el plan validado. `engagement init` y `report --output` también permiten JSON.
+
+**Instalación.** `install` y `playbooks --install` no aceptan confirmaciones por
+tubería o redirección. `--yes` omite solo la pregunta de la CLI: `sudo` y
+`pacman` reciben siempre la terminal (`/dev/tty`) como entrada, así que sin
+terminal no se instala y nunca se usa `--noconfirm`. Cada instalación, también
+desde la TUI, queda encadenada en `~/.config/blackarch-cli/install-audit.jsonl`
+(`confirmation` = `interactive` o `yes_flag`); si no se puede registrar, no se
+instala.
 
 ```sh
 blackarch-cli search wifi --json   # {"results":[...],"suggestions":[...]}

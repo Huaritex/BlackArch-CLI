@@ -27,9 +27,9 @@ Registro de lo que cada fase dejó fuera. Se revisa al final del plan.
 
 ## F1.5 — confirmación y `--yes`
 - [ ] Camino interactivo real en TTY (pty) no probado por CLI; cubierto por tests de paquete y por la comprobación de pipe/`--yes` con nmap falso.
-- [ ] `stdinIsTerminal` usa `ModeCharDevice`: `/dev/null` cuenta como terminal (termina en cancelación por EOF, sin riesgo). Valorar `golang.org/x/term`.
+- [x] `stdinIsTerminal` usa `golang.org/x/term`: `/dev/null` ya no cuenta como terminal.
 - [ ] `--yes` aplica a todos los pasos sin límite; evaluar exigirlo junto a `--target` único o a un tope de pasos.
-- [ ] Otros comandos con confirmación (`install`, `playbooks --install`) no tienen la misma política de pipe/`--yes`.
+- [x] `install` y `playbooks --install` ya tienen la misma política de pipe/`--yes` que `run`.
 
 ## F1.6 — auditoría encadenada
 - [ ] Sin ancla externa, el truncado de cola o editar solo la última línea no se detectan. Evaluar anclaje automático (firma ed25519 del head, que entra con F4, o sellado en `evidence`).
@@ -118,7 +118,8 @@ Registro de lo que cada fase dejó fuera. Se revisa al final del plan.
 ## Contraste con el plan aprobado (2026-12-22)
 El plan se dio por perdido al definir F7 y F8, así que lo entregado no corresponde al F7 aprobado. Las líneas de «F7 — blue team» que dan MITRE e ingesta de logs por descartados quedan sin efecto: estaban en el plan. Cotejo por lectura de código, no exhaustivo.
 
-- [ ] **F1.5 (decisión aprobada, incumplida):** `install` y `playbooks --install` aceptan confirmación por pipe sin `--yes`, sin auditarla, y pasan ese mismo stdin a `sudo pacman`.
+- [x] **F1.5:** `install` y `playbooks --install` rechazan la confirmación por pipe sin `--yes`, entregan `/dev/tty` a `sudo pacman` y registran en `install-audit.jsonl` (también la TUI).
+- [ ] `install-audit.jsonl` no tiene comando de verificación ni de consulta (`engagement audit` solo abre engagements).
 - [ ] F1.4: ventana `not_before`/`not_after` y rechazo explícito de multicast, broadcast y link-local.
 - [ ] F1.6: hashes de scope, autorización y ejecutable nmap en el audit; `report` y `findings list` no verifican la cadena.
 - [ ] F2.2: `doctor` no valida el modelo (y sigue habiendo un modelo por defecto fijo).

@@ -8,6 +8,7 @@ import (
 	"github.com/huaritex/blackarch-cli/internal/runner"
 	"github.com/huaritex/blackarch-cli/internal/textsafe"
 	"github.com/spf13/cobra"
+	"golang.org/x/term"
 )
 
 func init() {
@@ -49,16 +50,15 @@ func init() {
 	rootCmd.AddCommand(command)
 }
 
-// stdinIsTerminal reporta si la entrada es un dispositivo de caracteres. Un
-// lector que no es *os.File (tests, wrappers) se trata como interactivo: el
+// stdinIsTerminal reporta si la entrada es una terminal (/dev/null no lo es).
+// Un lector que no es *os.File (tests, wrappers) se trata como interactivo: el
 // llamador que lo inyecta decide qué entrega.
 func stdinIsTerminal(r io.Reader) bool {
 	f, ok := r.(*os.File)
 	if !ok {
 		return true
 	}
-	info, err := f.Stat()
-	return err == nil && info.Mode()&os.ModeCharDevice != 0
+	return term.IsTerminal(int(f.Fd()))
 }
 
 func previewRun(cmd *cobra.Command, dir, slug, target string, params runner.Params) error {

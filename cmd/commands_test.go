@@ -84,6 +84,7 @@ func TestInstallConfirmation(t *testing.T) {
 			t.Fatal(e)
 		}
 	}
+	useFakeTTY(t, "")
 	c, _ := commandIO("n\n")
 	if e := runInstall(c, []string{"nmap"}); e != nil {
 		t.Fatal(e)
@@ -91,7 +92,8 @@ func TestInstallConfirmation(t *testing.T) {
 	if _, e := os.Stat(marker); !os.IsNotExist(e) {
 		t.Fatal("executed after denial")
 	}
-	c, _ = commandIO("y\npacman-answer\n")
+	useFakeTTY(t, "respuesta-en-la-terminal\n")
+	c, _ = commandIO("y\nno-debe-llegar\n")
 	if e := runInstall(c, []string{"nmap"}); e != nil {
 		t.Fatal(e)
 	}
@@ -99,9 +101,10 @@ func TestInstallConfirmation(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	if string(b) != "pacman\n-S\n--\nnmap\npacman-answer\n" {
+	if string(b) != "pacman\n-S\n--\nnmap\nrespuesta-en-la-terminal\n" {
 		t.Fatalf("args/input %q", b)
 	}
+	useFakeTTY(t, "")
 	c, _ = commandIO("")
 	if e := runInstall(c, []string{"nmap"}); e == nil {
 		t.Fatal("EOF accepted")
