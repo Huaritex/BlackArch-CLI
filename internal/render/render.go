@@ -3,6 +3,7 @@ package render
 import (
 	"fmt"
 	"os"
+	"strings"
 
 	"github.com/charmbracelet/glamour"
 	"github.com/charmbracelet/glamour/styles"
@@ -29,11 +30,30 @@ func markdown(content string, width int, plain bool) (string, error) {
 	if width <= 0 {
 		width = defaultWidth
 	}
+	content = textsafe.Sanitize(content)
 
-	style := styles.DarkStyle
-	if plain {
-		style = styles.NoTTYStyle
+	// Sin '&' no hay referencias que decodificar y basta un render.
+	if plain || strings.Contains(content, "&") {
+		out, err := renderStyle(content, width, styles.NoTTYStyle)
+		if err != nil {
+			return "", err
+		}
+		out = strings.ReplaceAll(out, reset, "")
+		clean := stripControls(out)
+		// Un documento que genera controles se muestra sin color: con color no
+		// se distinguirían sus secuencias de las de Glamour.
+		if plain || clean != out {
+			return clean, nil
+		}
 	}
+	out, err := renderStyle(content, width, styles.DarkStyle)
+	if err != nil {
+		return "", err
+	}
+	return onlyStyles(out), nil
+}
+
+func renderStyle(content string, width int, style string) (string, error) {
 	renderer, err := glamour.NewTermRenderer(
 		glamour.WithStandardStyle(style),
 		glamour.WithWordWrap(width),
@@ -42,15 +62,12 @@ func markdown(content string, width int, plain bool) (string, error) {
 		return "", fmt.Errorf("render: crear renderer de markdown: %w", err)
 	}
 
-	out, err := renderer.Render(neutralizeReferences(content))
+	out, err := renderer.Render(content)
 	if err != nil {
 		return "", fmt.Errorf("render: renderizar markdown: %w", err)
 	}
 
-	if plain {
-		return textsafe.Sanitize(out), nil
-	}
-	return onlyStyles(out), nil
+	return out, nil
 }
 
 // colorDisabled respeta NO_COLOR (no vacío, según no-color.org) y el tema

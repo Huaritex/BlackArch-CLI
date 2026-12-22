@@ -4,7 +4,6 @@ import (
 	"regexp"
 	"strings"
 	"testing"
-	"time"
 	"unicode"
 
 	"github.com/huaritex/blackarch-cli/internal/textsafe"
@@ -25,6 +24,8 @@ func TestCharacterReferencesCannotInjectControls(t *testing.T) {
 		"a &#x10000001b;[8m b &#4294967323;[8m c",
 		"a &#2\nb &#7",
 		"<div>&#27[8m</div>\n\n<span>&#27</span> x",
+		"~~&#*27*;[8mx~~ ~~&#x*1b*;[8my~~ ~~&*#*27;[8mz~~ ~~&#[27](u);[8m~~",
+		"~~&#**2**7;]52;c;aGk=&#*7*;~~ ~~&r*lm*;~~",
 		"[l&#27;x](http://x/)\n\n# t&#27;t\n\n| a |\n|---|\n| &#27;[31m |\n\n> &#27;c",
 	}
 	for name, render := range map[string]func(string, int) (string, error){"plain": PlainMarkdown, "color": Markdown} {
@@ -47,13 +48,21 @@ func TestCharacterReferencesCannotInjectControls(t *testing.T) {
 	}
 }
 
-// Referencias anidadas no pueden costar una pasada por nivel.
-func TestNestedReferencesAreNeutralizedInOnePass(t *testing.T) {
-	in := strings.Repeat("&#2", 100_000) + strings.Repeat("&#27;7;", 100_000)
-	start := time.Now()
-	neutralizeReferences(in)
-	if elapsed := time.Since(start); elapsed > 2*time.Second {
-		t.Fatalf("tardó %s", elapsed)
+// Un escape incompleto no puede tragarse el resto del documento.
+func TestHostileSequenceDoesNotHideTheRest(t *testing.T) {
+	for _, render := range []func(string, int) (string, error){PlainMarkdown, Markdown} {
+		out, err := render("a &#27;] b\n\nresto visible", 80)
+		if err != nil || !strings.Contains(sgr.ReplaceAllString(out, ""), "resto visible") {
+			t.Fatalf("%q %v", out, err)
+		}
+	}
+}
+
+func TestOrdinaryDocumentKeepsColor(t *testing.T) {
+	doc := "# T\n\n## S\n\nA && B &amp; `x && y` ~~t~~ *e* **n** [l](http://x/?a=1&b=2)\n\n```sh\na && b\n```\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n> q\n\n- i\n- [ ] t\n\n1. u\n\n---\n\n![img](x.png)\n"
+	out, err := Markdown(doc, 80)
+	if err != nil || !strings.Contains(out, "\x1b[38;") {
+		t.Fatalf("un documento normal perdió el color: %q %v", out, err)
 	}
 }
 
