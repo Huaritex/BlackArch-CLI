@@ -2,6 +2,7 @@ package runner
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -24,21 +25,12 @@ type ImportOutcome struct {
 // keeps its confirmed scan state; nothing is imported from failed steps.
 func importArtifact(ctx context.Context, dir, relative string) ImportOutcome {
 	outcome := ImportOutcome{Artifact: relative}
-	file, err := os.Open(filepath.Join(dir, relative))
+	file, err := openArtifact(dir, relative)
 	if err != nil {
-		outcome.Error = fmt.Errorf("abrir XML: %w", err).Error()
+		outcome.Error = err.Error()
 		return outcome
 	}
 	defer file.Close()
-	info, err := file.Stat()
-	if err != nil {
-		outcome.Error = fmt.Errorf("inspeccionar XML: %w", err).Error()
-		return outcome
-	}
-	if !info.Mode().IsRegular() {
-		outcome.Error = "XML no es un archivo regular"
-		return outcome
-	}
 	imported, err := findings.ImportNmap(ctx, dir, file)
 	if err != nil {
 		outcome.Error = fmt.Errorf("importar XML: %w", err).Error()
@@ -48,4 +40,31 @@ func importArtifact(ctx context.Context, dir, relative string) ImportOutcome {
 	outcome.ScanID = imported.Evidence.SHA256[:12]
 	outcome.Created = imported.Created
 	return outcome
+}
+
+func openArtifact(dir, relative string) (*os.File, error) {
+	file, err := os.Open(filepath.Join(dir, relative))
+	if err != nil {
+		return nil, fmt.Errorf("abrir XML: %w", err)
+	}
+	info, err := file.Stat()
+	if err == nil && !info.Mode().IsRegular() {
+		err = errors.New("no es un archivo regular")
+	}
+	if err != nil {
+		_ = file.Close()
+		return nil, fmt.Errorf("inspeccionar XML: %w", err)
+	}
+	return file, nil
+}
+
+// checkArtifact valida el XML sin archivarlo (--no-import).
+func checkArtifact(dir, relative string) error {
+	file, err := openArtifact(dir, relative)
+	if err != nil {
+		return err
+	}
+	defer file.Close()
+	_, err = findings.ParseNmap(file)
+	return err
 }

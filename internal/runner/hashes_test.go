@@ -18,7 +18,7 @@ func TestAuditRecordsScopeAuthorizationAndExecutable(t *testing.T) {
 	dir := fixture(t)
 	bin := t.TempDir()
 	nmap := filepath.Join(bin, "nmap")
-	script := []byte("#!/bin/sh\nexit 0\n")
+	script := []byte("#!/bin/sh\nwhile [ \"$1\" != -oX ]; do shift; done\nprintf '%s' '" + validNmapXML("fake") + "' > \"$2\"\n")
 	if err := os.WriteFile(nmap, script, 0o700); err != nil {
 		t.Fatal(err)
 	}

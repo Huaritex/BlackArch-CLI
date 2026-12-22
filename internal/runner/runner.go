@@ -20,6 +20,7 @@ import (
 	"github.com/huaritex/blackarch-cli/internal/engagement"
 	"github.com/huaritex/blackarch-cli/internal/input"
 	"github.com/huaritex/blackarch-cli/internal/lockfile"
+	"github.com/huaritex/blackarch-cli/internal/textsafe"
 )
 
 var ErrCancelled = errors.New("ejecución cancelada")
@@ -283,8 +284,24 @@ func (r Runner) Run(ctx context.Context, dir, slug, target string, stdin io.Read
 		if err := logger.write(event); err != nil {
 			return result, err
 		}
-		if !r.NoImport {
-			result.Imports = append(result.Imports, importArtifact(ctx, e.Dir, relative))
+		var evidenceErr string
+		if r.NoImport {
+			if err := checkArtifact(e.Dir, relative); err != nil {
+				evidenceErr = err.Error()
+				fmt.Fprintf(stderr, "Aviso: %s no es evidencia válida: %s\n", relative, textsafe.Sanitize(evidenceErr))
+			}
+		} else {
+			outcome := importArtifact(ctx, e.Dir, relative)
+			result.Imports = append(result.Imports, outcome)
+			evidenceErr = outcome.Error
+		}
+		// El proceso terminó bien, pero la evidencia no sirve: queda registrado.
+		if evidenceErr != "" {
+			event.Status, event.Error = "evidence_failed", evidenceErr
+			if err := logger.write(event); err != nil {
+				return result, err
+			}
+			event.Error = ""
 		}
 	}
 	event.Step, event.Command, event.Artifact, event.Executable, event.ExecutableSHA256 = 0, nil, "", "", ""

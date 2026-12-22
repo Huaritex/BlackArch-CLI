@@ -203,7 +203,10 @@ puede persistir la auditoría, no se inicia el siguiente proceso.
 Cada invocación produce `audit.jsonl` y XML/logs en
 `artifacts/<run-id>-01.*` y `artifacts/<run-id>-02.*`. `.run.lock` impide dos
 ejecuciones simultáneas en el mismo engagement. Tras una terminación abrupta,
-puede quedar el lock: comprobá que no haya un proceso activo antes de quitarlo.
+puede quedar el lock: `doctor --dir ./lab` dice si su dueño sigue vivo;
+comprobalo antes de quitarlo. Si un paso termina bien pero su XML no es
+evidencia válida (o no se puede importar), `audit.jsonl` registra
+`evidence_failed` además de `step_completed`.
 Los demás playbooks siguen disponibles para explorar e instalar; `run` los
 rechaza hasta tener plantillas de ejecución revisadas.
 

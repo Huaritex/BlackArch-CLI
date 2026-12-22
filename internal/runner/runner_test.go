@@ -28,6 +28,14 @@ type fakeExecutor struct {
 
 func (f *fakeExecutor) Run(_ context.Context, name string, args []string, dir string, stdout, stderr io.Writer) error {
 	f.calls = append(f.calls, call{name, args, dir})
+	// Como nmap, deja un XML válido en -oX; el hook puede reemplazarlo.
+	for index, arg := range args {
+		if arg == "-oX" {
+			if err := os.WriteFile(args[index+1], []byte(validNmapXML("fake")), 0600); err != nil {
+				return err
+			}
+		}
+	}
 	if f.hook != nil {
 		f.hook()
 	}
