@@ -179,6 +179,48 @@ func Get(dir, id string) (Entry, error) {
 	return read(root, id)
 }
 
+// Resolve acepta un ID completo o un prefijo único de al menos minPrefix
+// caracteres hexadecimales.
+func Resolve(ctx context.Context, dir, selector string) (Entry, error) {
+	if validID(selector) {
+		return Get(dir, selector)
+	}
+	entries, err := List(ctx, dir)
+	if err != nil {
+		return Entry{}, err
+	}
+	ids := make([]string, len(entries))
+	for i, entry := range entries {
+		ids[i] = entry.ID
+	}
+	id, err := matchPrefix(ids, selector)
+	if err != nil {
+		return Entry{}, err
+	}
+	return Get(dir, id)
+}
+
+const minPrefix = 8
+
+func matchPrefix(ids []string, selector string) (string, error) {
+	if len(selector) < minPrefix || strings.Trim(selector, "0123456789abcdef") != "" {
+		return "", fmt.Errorf("ID inválido %q: usar al menos %d caracteres hexadecimales", selector, minPrefix)
+	}
+	found := ""
+	for _, id := range ids {
+		if strings.HasPrefix(id, selector) {
+			if found != "" {
+				return "", fmt.Errorf("prefijo %q ambiguo", selector)
+			}
+			found = id
+		}
+	}
+	if found == "" {
+		return "", fmt.Errorf("ningún resumen coincide con %q", selector)
+	}
+	return found, nil
+}
+
 func List(ctx context.Context, dir string) ([]Entry, error) {
 	entries := []Entry{}
 	root, err := open(dir, false)

@@ -42,7 +42,7 @@ func newWorkflowHistory() *cobra.Command {
 			}},
 		&cobra.Command{Use: "show <id>", Short: "Muestra el resumen y la huella de su fuente", Args: cobra.ExactArgs(1),
 			RunE: func(cmd *cobra.Command, args []string) error {
-				item, err := workhistory.Get(dir, args[0])
+				item, err := workhistory.Resolve(cmd.Context(), dir, args[0])
 				if err != nil {
 					return err
 				}
@@ -54,11 +54,11 @@ func newWorkflowHistory() *cobra.Command {
 			}},
 		&cobra.Command{Use: "compare <antes> <después>", Short: "Compara dos resúmenes dentro del mismo engagement", Args: cobra.ExactArgs(2),
 			RunE: func(cmd *cobra.Command, args []string) error {
-				before, err := workhistory.Get(dir, args[0])
+				before, err := workhistory.Resolve(cmd.Context(), dir, args[0])
 				if err != nil {
 					return err
 				}
-				after, err := workhistory.Get(dir, args[1])
+				after, err := workhistory.Resolve(cmd.Context(), dir, args[1])
 				if err != nil {
 					return err
 				}

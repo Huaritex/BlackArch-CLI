@@ -280,8 +280,8 @@ versiones ni se asignan severidades. Los hashes detectan cambios de contenido
 respecto del archivo importado; no certifican el origen del XML.
 
 `report scan.xml` mantiene el modo puntual de solo lectura y no archiva el
-archivo automáticamente. `run` tampoco importa automáticamente sus salidas;
-elegí explícitamente qué XML conservar. La ausencia de evidencias devuelve
+archivo automáticamente. `run`, en cambio, importa por defecto el XML de cada
+paso exitoso; con `--no-import` lo deja solo en `artifacts/`. La ausencia de evidencias devuelve
 una colección vacía y un reporte sin observaciones.
 
 El parser sigue el [formato XML de nmap](https://nmap.org/book/output-formats-xml-output.html).
@@ -462,7 +462,9 @@ esperados y su interpretación. `verify` comprueba el ejemplo en memoria.
 Para guardar un resumen PCAP, añadí `--engagement ./lab` a
 `workflow pcap-summary`. Usá `workflow history list`, `show` o `compare`
 con el mismo engagement para consultar los resultados. El historial conserva
-el resumen y la huella de la captura. Consultá el
+el resumen y la huella de la captura. `show`, `compare` y `findings diff`
+aceptan el ID completo o un prefijo único de al menos 8 caracteres; si es
+ambiguo, fallan. Consultá el
 [plan de historial local](docs/plan-historial-local.md) para ver ejemplos.
 
 El [asistente local de evidencias](docs/plan-consultas-evidencias.md) responde
