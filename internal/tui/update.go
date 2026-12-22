@@ -99,6 +99,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.askResults = msg.results
 		m.askFromAI = msg.fromAI
 		m.askSource = msg.source
+		m.askAIFailure = msg.aiFailure
 		m.askIdx = 0
 		return m, nil
 

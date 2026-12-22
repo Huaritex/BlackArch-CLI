@@ -10,7 +10,7 @@ import (
 type Palette struct{ Accent, Good, Muted, Warn, Error, Text, Background lipgloss.Color }
 
 func Resolve(name string) (Palette, error) {
-	if _, ok := os.LookupEnv("NO_COLOR"); ok {
+	if NoColor() {
 		name = "plain"
 	}
 	switch name {
@@ -25,3 +25,10 @@ func Resolve(name string) (Palette, error) {
 	}
 }
 func Current() Palette { p, _ := Resolve(os.Getenv("BLACKARCH_THEME")); return p }
+
+// NoColor sigue no-color.org: NO_COLOR definida y no vacía desactiva el color.
+// Es la única fuente de verdad para CLI, TUI y Markdown.
+func NoColor() bool { return os.Getenv("NO_COLOR") != "" }
+
+// IsPlain indica si el tema efectivo (flag/entorno y NO_COLOR) es "plain".
+func IsPlain(name string) bool { return NoColor() || name == "plain" }

@@ -53,7 +53,7 @@ Registro de lo que cada fase dejó fuera. Se revisa al final del plan.
 - [ ] La lista (`internal/catalog/arch_tools.json`, 67 paquetes) es fija: se verificó contra la API de paquetes de Arch el 2026-12-21; hay que revisarla de vez en cuando. Herramientas conocidas que no están en core/extra y quedaron fuera: nuclei, ffuf, feroxbuster, wfuzz, dirb, whatweb, amass, subfinder, theharvester, dnsrecon, netexec, responder, sherlock, suricata, steghide (verificar si algunas existen en `blackarch` o AUR).
 - [ ] Sin test automático que compruebe que cada entrada sigue existiendo en el repo (requiere red; valorar un job de CI semanal).
 - [ ] Las descripciones de Arch están en inglés (como las de BlackArch).
-- [ ] `search`/`list` no muestran la columna `origin` en la tabla (sí `show`, la TUI y `--json`); falta un filtro `--origin`.
+- [x] (resuelto en F6) `search` muestra la columna ORIGEN y admite `--origin`. `list`/`favorites` siguen sin columna.
 - [ ] El catálogo inicial offline (`Starter()`) no incluye herramientas de Arch.
 - [ ] `install`: sigue siendo `pacman -S` (resuelve cualquier repo configurado); si el usuario no tiene BlackArch en `pacman.conf`, las del catálogo BlackArch fallan con el error de pacman, sin mensaje guiado.
 - [ ] Playbooks/recetas que citan nmap, hashcat, etc. ahora resuelven contra el catálogo: revisar que todos los pasos referencien herramientas existentes.
@@ -76,3 +76,12 @@ Registro de lo que cada fase dejó fuera. Se revisa al final del plan.
 - [ ] Los escaneos con `--ports` amplios no se distinguen en `findings` de los de puertos por defecto (no se guarda el conjunto de puertos con el artefacto).
 - [ ] `--ports` no admite el prefijo `T:`/`U:` de nmap ni nombres de servicio (decisión de gramática cerrada).
 - [ ] Cobertura por CLI de `run --ports` solo manual (dry-run) + tests de paquete.
+
+## F6 — UX
+- [x] `NO_COLOR` (no vacío, no-color.org) unificado en `theme.NoColor()`; `--theme plain` ahora también quita el color de los manuales (Glamour). Antes `theme` trataba `NO_COLOR=""` como activo y `render` no.
+- [x] TUI: la barra de estado se trunca al ancho y tiene versión compacta (<100 cols); antes medía 113 cols a 80 y desplazaba los paneles. La ayuda parte las líneas largas y cabe en 80x24.
+- [x] TUI: el asistente muestra el fallo del proveedor de IA (causa saneada) en vez de parecer una búsqueda normal.
+- [ ] Revisión a 80x24 solo automatizada para browse, ask, resultados y ayuda; faltan detalle, playbooks, confirmación/instalación y terminales de <80 cols.
+- [ ] `doctor` no valida el modelo configurado (`doctor --online`): no hecho en F6, sin alcance acordado (requiere red y gasta crédito).
+- [ ] `list`, `favorites` y `compare` no muestran el origen.
+- [ ] El aviso de fallo de IA en la TUI usa el proveedor por defecto (`assist.Recommender` con `translate.New`), no `--provider`, igual que antes.

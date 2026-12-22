@@ -31,7 +31,7 @@ que respalda la respuesta del asistente local.
 | --- | --- |
 | `quickstart` | Guía de primer uso offline con ejercicio de evidencias. |
 | `browse` (o sin subcomando) | Explorador de categorías, herramientas y manuales. |
-| `search <query> [--category <category>]` | Búsqueda local de texto completo. |
+| `search <query> [--category <category>] [--origin blackarch\|arch]` | Búsqueda local de texto completo; la tabla incluye la columna ORIGEN. |
 | `categories` | Categorías y cantidades. |
 | `show <tool> [--no-translate] [--raw]` | Metadatos y documentación, con traducción opcional. |
 | `install <tool>` | Instalación con confirmación de la CLI y de pacman. |

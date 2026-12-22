@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/signal"
 
+	"github.com/huaritex/blackarch-cli/internal/render"
 	"github.com/huaritex/blackarch-cli/internal/theme"
 	"github.com/huaritex/blackarch-cli/internal/tui"
 	"github.com/spf13/cobra"
@@ -38,6 +39,7 @@ var rootCmd = &cobra.Command{
 		}
 		applyTheme(p)
 		tui.ApplyTheme(p)
+		render.SetPlain(theme.IsPlain(themeName))
 		return nil
 	},
 	SilenceUsage:  true,

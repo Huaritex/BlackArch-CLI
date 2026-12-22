@@ -61,7 +61,10 @@ type askResultMsg struct {
 	source  string
 	results []assist.Recommendation
 	fromAI  bool
-	err     error
+	// aiFailure es la causa saneada si el proveedor de IA falló y se degradó
+	// a coincidencias por texto.
+	aiFailure string
+	err       error
 }
 
 // playbooksLoadedMsg llega cuando termina de cargarse (parsearse) el listado

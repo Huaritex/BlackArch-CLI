@@ -20,11 +20,15 @@ func (m Model) handleHelpKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 
 func (m Model) viewHelp() string {
 	keyStyle := lipgloss.NewStyle().Bold(true).Foreground(colorAccent).Width(16)
+	// El recuadro consume 4 columnas de borde/relleno horizontal más las 18 de
+	// la columna de teclas; el resto es para el texto, que se parte en líneas.
+	descWidth := max(20, min(100, m.width-8)-18)
+	descStyle := lipgloss.NewStyle().Width(descWidth)
 
 	lines := []string{titleStyle.Render("Atajos de teclado"),
 		mutedStyle.Render("Guía · blackarch-cli quickstart"), ""}
 	for _, entry := range helpEntries() {
-		lines = append(lines, keyStyle.Render(entry[0])+"  "+entry[1])
+		lines = append(lines, lipgloss.JoinHorizontal(lipgloss.Top, keyStyle.Render(entry[0]), "  ", descStyle.Render(entry[1])))
 	}
 	lines = append(lines, "", mutedStyle.Render("Presioná esc, q o ? para volver."))
 
@@ -32,7 +36,7 @@ func (m Model) viewHelp() string {
 	box := lipgloss.NewStyle().
 		BorderStyle(lipgloss.RoundedBorder()).
 		BorderForeground(colorAccent).
-		Padding(1, 3).
+		Padding(0, 2).
 		Render(content)
 
 	return lipgloss.Place(m.width, m.height, lipgloss.Center, lipgloss.Center, box)

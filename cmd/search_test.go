@@ -122,3 +122,42 @@ func TestSearchJSONWrapsResultsAndSuggestions(t *testing.T) {
 		t.Fatalf("got = %+v", got)
 	}
 }
+
+func TestSearchOriginFilterAndColumn(t *testing.T) {
+	seedSearchCatalog(t)
+	db, err := openOrCreateDB(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.UpsertTools(context.Background(), []store.Tool{
+		{Name: "nuclei-like", Description: "Network scanner extra", Category: "blackarch-scanner", Origin: store.OriginArch},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+
+	run := func(origin string) (string, error) {
+		old := searchOrigin
+		searchOrigin = origin
+		t.Cleanup(func() { searchOrigin = old })
+		c, out := commandIO("")
+		err := runSearch(c, []string{"scanner"})
+		return out.String(), err
+	}
+
+	all, err := run("")
+	if err != nil || !strings.Contains(all, "ORIGEN") || !strings.Contains(all, "nmap") || !strings.Contains(all, "nuclei-like") {
+		t.Fatalf("sin filtro: %v\n%s", err, all)
+	}
+	arch, err := run("arch")
+	if err != nil || !strings.Contains(arch, "nuclei-like") || strings.Contains(arch, "nmap") {
+		t.Fatalf("--origin arch: %v\n%s", err, arch)
+	}
+	ba, err := run("BlackArch")
+	if err != nil || strings.Contains(ba, "nuclei-like") || !strings.Contains(ba, "nmap") {
+		t.Fatalf("--origin blackarch: %v\n%s", err, ba)
+	}
+	if _, err := run("aur"); err == nil || !strings.Contains(err.Error(), "--origin") {
+		t.Fatalf("origen inválido debe fallar: %v", err)
+	}
+}

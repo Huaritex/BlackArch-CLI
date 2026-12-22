@@ -6,6 +6,7 @@ import (
 
 	"github.com/charmbracelet/glamour"
 	"github.com/charmbracelet/glamour/styles"
+	"github.com/huaritex/blackarch-cli/internal/theme"
 )
 
 // defaultWidth se usa cuando el ancho de la terminal no puede determinarse
@@ -42,5 +43,11 @@ func Markdown(content string, width int) (string, error) {
 // colorDisabled respeta NO_COLOR (no vacío, según no-color.org) y el tema
 // "plain" de BLACKARCH_THEME.
 func colorDisabled() bool {
-	return os.Getenv("NO_COLOR") != "" || os.Getenv("BLACKARCH_THEME") == "plain"
+	return forcePlain || theme.IsPlain(os.Getenv("BLACKARCH_THEME"))
 }
+
+var forcePlain bool
+
+// SetPlain fuerza salida sin color (lo usa --theme plain, que no pasa por el
+// entorno).
+func SetPlain(v bool) { forcePlain = v }

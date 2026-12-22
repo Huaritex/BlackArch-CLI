@@ -12,6 +12,7 @@ import (
 )
 
 var searchCategory string
+var searchOrigin string
 var searchCapabilities capabilityFilters
 
 var searchCmd = &cobra.Command{
@@ -33,6 +34,7 @@ var searchCmd = &cobra.Command{
 
 func init() {
 	searchCmd.Flags().StringVar(&searchCategory, "category", "", "filtra los resultados a una categoría específica")
+	searchCmd.Flags().StringVar(&searchOrigin, "origin", "", "filtra por repositorio de origen: blackarch o arch")
 	searchCapabilities.flags(searchCmd)
 	rootCmd.AddCommand(searchCmd)
 }
@@ -67,6 +69,11 @@ func runSearch(cmd *cobra.Command, args []string) error {
 	}
 	defer db.Close()
 
+	origin := strings.ToLower(strings.TrimSpace(searchOrigin))
+	if origin != "" && origin != store.OriginBlackArch && origin != store.OriginArch {
+		return fmt.Errorf("--origin %q inválido: usá %q o %q", searchOrigin, store.OriginBlackArch, store.OriginArch)
+	}
+
 	result, err := db.SearchDetailed(ctx, args[0], searchCategory)
 	if err != nil {
 		return fmt.Errorf("buscar herramientas: %w", err)
@@ -76,6 +83,14 @@ func runSearch(cmd *cobra.Command, args []string) error {
 	var coverage *capabilityCoverage
 	if result.Category != "" {
 		accept = func(tool store.Tool) bool { return tool.Category == result.Category }
+	}
+	if origin != "" {
+		byCategory := accept
+		accept = func(tool store.Tool) bool {
+			return (byCategory == nil || byCategory(tool)) && originOf(tool) == origin
+		}
+		tools = slices.DeleteFunc(tools, func(tool store.Tool) bool { return !accept(tool) })
+		result.Suggestions = []string{}
 	}
 	input := strings.ToLower(strings.TrimSpace(searchCapabilities.input))
 	output := strings.ToLower(strings.TrimSpace(searchCapabilities.output))
@@ -156,17 +171,26 @@ func runSearch(cmd *cobra.Command, args []string) error {
 
 	rows := make([][]string, 0, len(tools))
 	for _, t := range tools {
-		row := []string{t.Name, t.Category, truncate(t.Description, descriptionMaxLen)}
+		row := []string{t.Name, t.Category, originOf(t), truncate(t.Description, descriptionMaxLen)}
 		if mode == "hybrid" {
 			row = append(row, sources[t.Name])
 		}
 		rows = append(rows, row)
 	}
 
-	headers := []string{"NOMBRE", "CATEGORÍA", "DESCRIPCIÓN"}
+	headers := []string{"NOMBRE", "CATEGORÍA", "ORIGEN", "DESCRIPCIÓN"}
 	if mode == "hybrid" {
 		headers = append(headers, "COINCIDENCIA")
 	}
 	fmt.Fprintln(out, newTable(headers, rows))
 	return nil
+}
+
+// originOf normaliza el origen: las filas anteriores a la columna cuentan
+// como BlackArch.
+func originOf(t store.Tool) string {
+	if t.Origin == "" {
+		return store.OriginBlackArch
+	}
+	return t.Origin
 }

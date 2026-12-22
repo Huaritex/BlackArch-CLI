@@ -316,15 +316,28 @@ func (m Model) previewPanelView() string {
 }
 
 func (m Model) statusBarView() string {
+	return lipgloss.NewStyle().MaxWidth(max(1, m.width)).Render(m.statusBarText())
+}
+
+// statusBarText elige el texto según el espacio: el MaxWidth de statusBarView
+// evita que una línea larga se parta en la terminal y desplace los paneles.
+func (m Model) statusBarText() string {
 	if m.err != nil {
-		return errorStyle.Render("Error: " + m.err.Error())
+		return errorStyle.Render("Error: " + textsafe.Sanitize(m.err.Error()))
 	}
 	if m.statusMsg != "" {
 		return statusBarStyle.Render(m.statusMsg)
 	}
 
+	compact := m.width < 100
 	if m.focus == focusCategories {
+		if compact {
+			return statusBarStyle.Render("↑↓ categorías · tab herramientas · i instalar · a preguntar · ? ayuda · q salir")
+		}
 		return statusBarStyle.Render("↑/k ↓/j categorías · tab/→ herramientas · f favorito · i instalar · a preguntar · p playbooks · ? ayuda · q salir")
+	}
+	if compact {
+		return statusBarStyle.Render("↑↓ mover · / filtrar · enter abrir · i instalar · a preguntar · ? ayuda · q salir")
 	}
 	return statusBarStyle.Render("↑/k ↓/j mover · / filtrar · enter abrir · tab/← categorías · f favorito · i instalar · a preguntar · p playbooks · ? ayuda · q salir")
 }

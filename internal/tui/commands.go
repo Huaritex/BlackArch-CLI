@@ -111,8 +111,14 @@ func startInstallCmd(ctx context.Context, names []string) tea.Cmd {
 // assist.Recommend), para no bloquear la UI mientras espera a OpenRouter.
 func askCmd(ctx context.Context, db *store.DB, query string) tea.Cmd {
 	return func() tea.Msg {
-		results, fromAI, err := assist.Recommend(ctx, db, query)
-		return askResultMsg{results: results, fromAI: fromAI, err: err}
+		var failure error
+		r := &assist.Recommender{DB: db, Chat: translate.New(db).Chat, OnFallback: func(cause error) { failure = cause }}
+		results, fromAI, err := r.Recommend(ctx, query)
+		msg := askResultMsg{results: results, fromAI: fromAI, err: err}
+		if failure != nil {
+			msg.aiFailure = textsafe.Sanitize(failure.Error())
+		}
+		return msg
 	}
 }
 

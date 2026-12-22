@@ -97,17 +97,18 @@ type Model struct {
 
 	searchHistory []string
 
-	askInput    textinput.Model
-	askQuery    string
-	loadingAsk  bool
-	askResults  []assist.Recommendation
-	askCancel   context.CancelFunc
-	askRequest  uint64
-	askFromAI   bool
-	askSource   string
-	localAssist func(context.Context, string) ([]assist.Recommendation, string, error)
-	askIdx      int
-	askErr      error
+	askInput     textinput.Model
+	askQuery     string
+	loadingAsk   bool
+	askResults   []assist.Recommendation
+	askCancel    context.CancelFunc
+	askRequest   uint64
+	askFromAI    bool
+	askSource    string
+	askAIFailure string
+	localAssist  func(context.Context, string) ([]assist.Recommendation, string, error)
+	askIdx       int
+	askErr       error
 
 	playbooks    []playbook.Playbook
 	playbookIdx  int
