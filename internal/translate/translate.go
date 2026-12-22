@@ -18,8 +18,10 @@ import (
 )
 
 // defaultModel es el modelo de OpenRouter usado si OPENROUTER_MODEL no está
-// seteada. Es un modelo económico; cambiar acá si conviene otro por defecto.
-const defaultModel = "google/gemini-2.5-flash"
+// seteada. Debe existir en https://openrouter.ai/api/v1/models; los ids
+// retirados devuelven HTTP 404 (google/gemini-2.5-flash ya no existe). Se
+// fija una versión concreta para que el comportamiento no cambie en silencio.
+const defaultModel = "google/gemini-3.5-flash"
 
 const openRouterURL = "https://openrouter.ai/api/v1/chat/completions"
 

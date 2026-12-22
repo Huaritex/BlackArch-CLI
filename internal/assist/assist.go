@@ -56,6 +56,11 @@ type Recommender struct {
 	// paquete.
 	MaxCandidates int
 	MaxResults    int
+
+	// OnFallback, si no es nil, se invoca cuando el modelo falló o devolvió
+	// algo inutilizable y se degradó a búsqueda de texto. Permite al llamador
+	// avisar con precisión en vez de afirmar que no había IA configurada.
+	OnFallback func(cause error)
 }
 
 // Recommend responde a una consulta en lenguaje natural con hasta unas pocas
@@ -117,11 +122,13 @@ func (r *Recommender) Recommend(ctx context.Context, rawQuery string) ([]Recomme
 		if ctx.Err() != nil {
 			return nil, false, ctx.Err()
 		}
+		r.degraded(err)
 		return fallback(candidates, maxResults), false, nil
 	}
 
 	picks, err := parsePicks(raw)
 	if err != nil {
+		r.degraded(err)
 		return fallback(candidates, maxResults), false, nil
 	}
 
@@ -275,4 +282,10 @@ func truncate(s string, maxLen int) string {
 		return "…"
 	}
 	return string(runes[:maxLen-1]) + "…"
+}
+
+func (r *Recommender) degraded(cause error) {
+	if r.OnFallback != nil {
+		r.OnFallback(cause)
+	}
 }

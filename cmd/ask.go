@@ -8,6 +8,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/huaritex/blackarch-cli/internal/assist"
+	"github.com/huaritex/blackarch-cli/internal/textsafe"
 	"github.com/huaritex/blackarch-cli/internal/translate"
 )
 
@@ -73,13 +74,14 @@ func runAsk(cmd *cobra.Command, args []string) error {
 
 	var recs []assist.Recommendation
 	var fromAI bool
+	var aiFailure error
 	mode, warning := "", ""
 	if local {
 		recs, mode, warning, err = options.recommend(ctx, db, query)
 	} else {
 		translator := translate.New(db)
 		translator.Provider = provider
-		recommender := assist.Recommender{DB: db, Chat: translator.Chat}
+		recommender := assist.Recommender{DB: db, Chat: translator.Chat, OnFallback: func(cause error) { aiFailure = cause }}
 		recs, fromAI, err = recommender.Recommend(ctx, query)
 	}
 	if err != nil {
@@ -90,16 +92,22 @@ func runAsk(cmd *cobra.Command, args []string) error {
 		if fromAI {
 			warning = assist.Warning
 		}
+		if aiFailure != nil {
+			warning = aiFailureWarning(aiFailure)
+		}
 		if recs == nil {
 			recs = []assist.Recommendation{}
 		}
-		result := map[string]any{"recommendations": recs, "from_ai": fromAI, "warning": warning}
+		result := map[string]any{"recommendations": recs, "from_ai": fromAI, "warning": warning, "ai_failed": aiFailure != nil}
 		if local {
 			result["mode"] = mode
 		}
 		return writeJSON(cmd, result)
 	}
 
+	if aiFailure != nil {
+		warning = aiFailureWarning(aiFailure)
+	}
 	if warning != "" {
 		fmt.Fprintln(cmd.ErrOrStderr(), warning)
 	}
@@ -117,6 +125,8 @@ func runAsk(cmd *cobra.Command, args []string) error {
 		fmt.Fprintln(out, aiWarningStyle.Render(assist.Warning))
 	} else if local {
 		fmt.Fprintf(out, "Recuperación local (%s).\n", mode)
+	} else if aiFailure != nil {
+		fmt.Fprintln(out, "Coincidencias por búsqueda de texto: el proveedor de IA falló, sin ranking ni motivo.")
 	} else {
 		fmt.Fprintln(out, "Coincidencias por búsqueda de texto (sin ranking por IA); configurá BLACKARCH_AI_PROVIDER o OPENROUTER_API_KEY para sugerencias justificadas.")
 	}
@@ -135,4 +145,10 @@ func runAsk(cmd *cobra.Command, args []string) error {
 	fmt.Fprintln(out)
 	fmt.Fprintln(out, "Ver más: \"blackarch-cli show <tool>\" · Instalar: \"blackarch-cli install <tool>\"")
 	return nil
+}
+
+// aiFailureWarning describe con precisión por qué no hubo ranking de IA. El
+// error del proveedor ya excluye stderr y credenciales; se sanea igualmente.
+func aiFailureWarning(cause error) string {
+	return "Aviso: el proveedor de IA falló (" + textsafe.Sanitize(cause.Error()) + "); se muestran coincidencias por texto sin ranking."
 }

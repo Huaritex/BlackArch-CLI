@@ -2,6 +2,7 @@ package render
 
 import (
 	"fmt"
+	"os"
 
 	"github.com/charmbracelet/glamour"
 	"github.com/charmbracelet/glamour/styles"
@@ -18,8 +19,12 @@ func Markdown(content string, width int) (string, error) {
 		width = defaultWidth
 	}
 
+	style := styles.DarkStyle
+	if colorDisabled() {
+		style = styles.NoTTYStyle
+	}
 	renderer, err := glamour.NewTermRenderer(
-		glamour.WithStandardStyle(styles.DarkStyle),
+		glamour.WithStandardStyle(style),
 		glamour.WithWordWrap(width),
 	)
 	if err != nil {
@@ -32,4 +37,10 @@ func Markdown(content string, width int) (string, error) {
 	}
 
 	return out, nil
+}
+
+// colorDisabled respeta NO_COLOR (no vacío, según no-color.org) y el tema
+// "plain" de BLACKARCH_THEME.
+func colorDisabled() bool {
+	return os.Getenv("NO_COLOR") != "" || os.Getenv("BLACKARCH_THEME") == "plain"
 }

@@ -239,3 +239,31 @@ func TestRecommend_AbstainsAfterSynonymMatch(t *testing.T) {
 		t.Fatalf("Recommend() = %v, %v, %v; chat invocado: %v", results, fromAI, err, called)
 	}
 }
+
+func TestRecommend_OnFallbackReportsCause(t *testing.T) {
+	db := openTestDB(t)
+	seedTools(t, db, wifiTools)
+	boom := errors.New("HTTP 404")
+	var got error
+	r := &Recommender{DB: db, OnFallback: func(c error) { got = c },
+		Chat: func(context.Context, string, string) (string, error) { return "", boom }}
+	recs, fromAI, err := r.Recommend(context.Background(), "necesito capturar un handshake wpa2 wireless")
+	if err != nil || fromAI || len(recs) == 0 {
+		t.Fatalf("recs=%v fromAI=%v err=%v", recs, fromAI, err)
+	}
+	if !errors.Is(got, boom) {
+		t.Fatalf("OnFallback no recibió la causa: %v", got)
+	}
+	got = nil
+	r.Chat = func(context.Context, string, string) (string, error) { return "no es json", nil }
+	if _, _, err := r.Recommend(context.Background(), "necesito capturar un handshake wpa2 wireless"); err != nil || got == nil {
+		t.Fatalf("respuesta inválida debe notificar: %v %v", got, err)
+	}
+	// sin Chat configurado no es un fallo: no se notifica
+	got = nil
+	r.Chat = nil
+	_, _, _ = r.Recommend(context.Background(), "necesito capturar un handshake wpa2 wireless")
+	if got != nil {
+		t.Fatal("sin Chat no hay degradación que avisar")
+	}
+}

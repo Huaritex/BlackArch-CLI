@@ -248,7 +248,7 @@ El predeterminado es `openrouter`, compatible con la configuración anterior.
 
 ```sh
 export OPENROUTER_API_KEY='tu-api-key'
-export OPENROUTER_MODEL='google/gemini-2.5-flash'  # opcional
+export OPENROUTER_MODEL='google/gemini-3.5-flash'  # opcional
 ```
 
 Los adaptadores locales pasan el prompt por stdin, trabajan en un directorio

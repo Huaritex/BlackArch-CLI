@@ -38,3 +38,13 @@ Registro de lo que cada fase dejó fuera. Se revisa al final del plan.
 - [ ] Solo `run` escribe en `audit.jsonl`; otros eventos relevantes (init del engagement, `--allow-large-scope`, importaciones, exportaciones) aún no se auditan.
 - [ ] Verificación concurrente con una ejecución en curso no toma `.run.lock` (puede leer una línea a medio escribir y reportar truncado).
 - [ ] Test de CLI de punta a punta de `audit verify` (hoy solo manual + tests de paquete).
+
+## F2 — correctitud
+- [ ] Puertos: las plantillas fijas escanean solo los 1000 más comunes de nmap (p. ej. Redis 6379 no aparece). Requiere plantillas parametrizadas (`--ports`, `--top-ports`): se resuelve en F5.
+- [ ] `doctor` informa "OK (openrouter)" solo por haber clave; no valida que `OPENROUTER_MODEL` exista. Añadir un chequeo opcional (`doctor --online`) contra `/api/v1/models`.
+- [ ] Mensaje de error HTTP de OpenRouter: sugerir revisar `OPENROUTER_MODEL` ante un 404.
+- [ ] `ask` degradado sigue saliendo con rc=0 (hay resultados válidos y el aviso es explícito, `ai_failed` en JSON). Valorar un `--strict` que devuelva rc≠0.
+- [ ] `semantic.go` y la TUI (`internal/tui/commands.go`) usan `Recommend` sin `OnFallback`: la TUI no avisa cuando la IA falló.
+- [ ] `theme` usa `LookupEnv("NO_COLOR")` (presente aunque esté vacío); `render` sigue la especificación (no vacío). Unificar.
+- [ ] Modelo por defecto fijado a `google/gemini-3.5-flash`: se retirará algún día; considerar el alias `~google/gemini-flash-latest` o un chequeo en `doctor`.
+- [ ] TUI a 80x24 con problemas de layout (informe original): sin revisar aún.
