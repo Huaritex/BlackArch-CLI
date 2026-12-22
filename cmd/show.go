@@ -14,6 +14,7 @@ import (
 	"github.com/huaritex/blackarch-cli/internal/render"
 	"github.com/huaritex/blackarch-cli/internal/store"
 	"github.com/huaritex/blackarch-cli/internal/textsafe"
+	"github.com/huaritex/blackarch-cli/internal/theme"
 	"github.com/huaritex/blackarch-cli/internal/translate"
 )
 
@@ -77,6 +78,8 @@ func runShow(cmd *cobra.Command, args []string) error {
 	ctx := cmd.Context()
 	out := cmd.OutOrStdout()
 	name := args[0]
+	// Sin terminal, con NO_COLOR o con --theme plain no sale ningún escape.
+	plain := theme.IsPlain(themeName) || !stdoutIsTerminal(out)
 
 	db, err := openExistingDB(ctx)
 	if err != nil {
@@ -135,7 +138,11 @@ func runShow(cmd *cobra.Command, args []string) error {
 	// aplique, sin importar --raw, --no-translate ni --lang: ningún flag
 	// puede desactivarlo.
 	if !jsonOutput && doc.Source == docs.SourceAIGenerated {
-		fmt.Fprintln(out, aiWarningStyle.Render(docs.AIGeneratedWarning))
+		warning := docs.AIGeneratedWarning
+		if !plain {
+			warning = aiWarningStyle.Render(warning)
+		}
+		fmt.Fprintln(out, warning)
 		fmt.Fprintln(out)
 	}
 
@@ -174,20 +181,30 @@ func runShow(cmd *cobra.Command, args []string) error {
 		return writeJSON(cmd, payload)
 	}
 
-	fmt.Fprintln(out, showHeader(tool, doc.Source, origin, repository, translated))
+	fmt.Fprintln(out, showHeader(tool, doc.Source, origin, repository, translated, plain))
 
 	if showRaw {
 		fmt.Fprintln(out, content)
 		return nil
 	}
 
-	rendered, err := render.Markdown(content, terminalWidth(out))
+	renderMarkdown := render.Markdown
+	if plain {
+		renderMarkdown = render.PlainMarkdown
+	}
+	rendered, err := renderMarkdown(content, terminalWidth(out))
 	if err != nil {
 		return fmt.Errorf("renderizar manual: %w", err)
 	}
 	fmt.Fprint(out, rendered)
 
 	return nil
+}
+
+// stdoutIsTerminal indica si out es una terminal; los tests la reemplazan.
+var stdoutIsTerminal = func(out io.Writer) bool {
+	f, ok := out.(*os.File)
+	return ok && term.IsTerminal(int(f.Fd()))
 }
 
 // terminalWidth intenta determinar el ancho de la terminal a partir de out.
@@ -202,9 +219,13 @@ func terminalWidth(out io.Writer) int {
 	return fallbackRenderWidth
 }
 
-func showHeader(tool store.Tool, source, origin, repository string, translated bool) string {
-	labelStyle := lipgloss.NewStyle().Bold(true).Foreground(cliPalette.Accent).Width(12)
-	titleStyle := lipgloss.NewStyle().Bold(true).Foreground(cliPalette.Good)
+func showHeader(tool store.Tool, source, origin, repository string, translated, plain bool) string {
+	labelStyle := lipgloss.NewStyle().Width(12)
+	titleStyle := lipgloss.NewStyle()
+	if !plain {
+		labelStyle = labelStyle.Bold(true).Foreground(cliPalette.Accent)
+		titleStyle = titleStyle.Bold(true).Foreground(cliPalette.Good)
+	}
 
 	translatedLabel := "No"
 	if translated {

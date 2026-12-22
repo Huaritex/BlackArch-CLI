@@ -78,8 +78,8 @@ func TestResolve_ManInvocationIsPassive(t *testing.T) {
 	if _, err := r.Resolve(context.Background(), store.Tool{Name: "x"}); err != nil {
 		t.Fatal(err)
 	}
-	if len(calls) != 1 || strings.Join(calls[0], " ") != "man -- x" {
-		t.Fatalf("llamadas = %v, se esperaba solo `man -- x`", calls)
+	if len(calls) != 1 || strings.Join(calls[0], " ") != "man --nh --nj -- x" {
+		t.Fatalf("llamadas = %v, se esperaba solo `man --nh --nj -- x`", calls)
 	}
 }
 

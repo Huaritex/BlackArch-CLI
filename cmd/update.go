@@ -96,8 +96,11 @@ func runUpdate(cmd *cobra.Command, args []string) (err error) {
 
 // startSpinner imprime un spinner de texto simple (\r + frames) en w hasta
 // que se llame a la función retornada, que detiene el spinner y limpia la
-// línea.
+// línea. Fuera de una terminal no escribe nada.
 func startSpinner(w io.Writer, label string) func() {
+	if !stdoutIsTerminal(w) {
+		return func() {}
+	}
 	frames := []rune{'⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'}
 	done := make(chan struct{})
 	stopped := make(chan struct{})

@@ -297,7 +297,7 @@ func (r *Resolver) tryMan(ctx context.Context, name string) (string, bool, error
 	if !safeName(name) {
 		return "", false, nil
 	}
-	out, err := r.runCommand(ctx, "man", "--", name)
+	out, err := r.runCommand(ctx, "man", "--nh", "--nj", "--", name)
 	if err != nil {
 		if ctx.Err() != nil {
 			return "", false, ctx.Err()

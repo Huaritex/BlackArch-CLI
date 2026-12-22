@@ -16,12 +16,21 @@ const defaultWidth = 80
 // Markdown renderiza content (Markdown) para terminal con el estilo dark de
 // Glamour, ajustado a width columnas. Si width <= 0 usa defaultWidth.
 func Markdown(content string, width int) (string, error) {
+	return markdown(content, width, colorDisabled())
+}
+
+// PlainMarkdown renderiza sin ningún escape, para pipes y archivos.
+func PlainMarkdown(content string, width int) (string, error) {
+	return markdown(content, width, true)
+}
+
+func markdown(content string, width int, plain bool) (string, error) {
 	if width <= 0 {
 		width = defaultWidth
 	}
 
 	style := styles.DarkStyle
-	if colorDisabled() {
+	if plain {
 		style = styles.NoTTYStyle
 	}
 	renderer, err := glamour.NewTermRenderer(
