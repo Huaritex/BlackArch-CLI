@@ -18,7 +18,7 @@ func newFindingsCheckCommand() *cobra.Command {
 			"puertos abiertos fuera de ella. Gramática de --allow-ports: 22,80/tcp,8000-8100,53/udp; \"none\" = ninguno.\n" +
 			"Los puertos de estado indeterminado se informan aparte: no son infracción ni quedan como limpios.\n" +
 			"La lista es global (no por host). Un inventario vacío es un error, no un resultado limpio; --strict\n" +
-			"también falla con puertos indeterminados.",
+			"también falla con puertos indeterminados o escaneos sin estado omitidos.",
 		Example: "  blackarch-cli findings check --engagement ./acme --allow-ports 22,443",
 		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -39,18 +39,18 @@ func newFindingsCheckCommand() *cobra.Command {
 				return fmt.Errorf("comprobar exposición: %w", err)
 			}
 			strict, _ := cmd.Flags().GetBool("strict")
-			violation := fmt.Errorf("%d puertos abiertos fuera de la lista permitida", len(report.Unexpected))
-			if len(report.Unexpected) == 0 && strict && report.Indeterminate > 0 {
-				violation = fmt.Errorf("%d puertos con estado indeterminado (--strict)", report.Indeterminate)
+			var failure error
+			switch {
+			case len(report.Unexpected) > 0:
+				failure = fmt.Errorf("%d puertos abiertos fuera de la lista permitida", len(report.Unexpected))
+			case strict && (report.Indeterminate > 0 || report.SkippedLegacy > 0):
+				failure = fmt.Errorf("resultado incompleto (--strict): %d puertos indeterminados, %d escaneos sin estado omitidos", report.Indeterminate, report.SkippedLegacy)
 			}
 			if jsonOutput {
 				if err := writeJSONEscapingC1(cmd, report); err != nil {
 					return err
 				}
-				if len(report.Unexpected) > 0 || (strict && report.Indeterminate > 0) {
-					return violation
-				}
-				return nil
+				return failure
 			}
 			out := cmd.OutOrStdout()
 			if len(report.Unexpected) > 0 {
@@ -61,13 +61,13 @@ func newFindingsCheckCommand() *cobra.Command {
 				fmt.Fprintln(out, newTable([]string{"HOST", "PUERTO", "SERVICIO", "EVIDENCIA"}, rows))
 			}
 			fmt.Fprintf(out, "Puertos abiertos revisados: %d. Fuera de la lista: %d. Indeterminados (no verificables): %d.\n", report.OpenChecked, len(report.Unexpected), report.Indeterminate)
-			if len(report.Unexpected) > 0 || (strict && report.Indeterminate > 0) {
-				return violation
+			if report.SkippedLegacy > 0 {
+				fmt.Fprintf(out, "Aviso: %d escaneos archivados sin estado de puertos quedaron fuera (reimportalos con findings import).\n", report.SkippedLegacy)
 			}
-			return nil
+			return failure
 		},
 	}
-	check.Flags().Bool("strict", false, "falla también si hay puertos de estado indeterminado")
+	check.Flags().Bool("strict", false, "falla también si hay puertos indeterminados o escaneos sin estado omitidos")
 	check.Flags().String("allow-ports", "", "puertos permitidos (obligatorio)")
 	return check
 }

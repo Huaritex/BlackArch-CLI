@@ -9,19 +9,17 @@ import (
 func TestReadReturnsVerifiedLinesAndRejectsTampering(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "audit.jsonl")
 	write(t, p, 3)
-	rep, lines, err := Read(p)
-	if err != nil || rep.Entries != 3 || len(lines) != 3 || !strings.Contains(string(lines[1]), `"n":2`) {
-		t.Fatalf("rep=%+v lines=%d err=%v", rep, len(lines), err)
+	rep, raw, err := Read(p)
+	if err != nil || rep.Entries != 3 || len(raw) != 3 || !strings.Contains(string(raw[1]), `"n":2`) {
+		t.Fatalf("rep=%+v lines=%d err=%v", rep, len(raw), err)
 	}
-	ls := lines2(t, p)
+	ls := lines(t, p)
 	ls[1] = strings.Replace(ls[1], `"n":2`, `"n":9`, 1)
 	put(t, p, ls)
 	if _, got, err := Read(p); err == nil || got != nil {
 		t.Fatalf("una cadena alterada no debe devolver líneas: %v", err)
 	}
 }
-
-func lines2(t *testing.T, p string) []string { return lines(t, p) }
 
 func TestCheckAnchor(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "audit.jsonl")
@@ -45,12 +43,19 @@ func TestCheckAnchor(t *testing.T) {
 	if _, err := CheckAnchor(p, 0, ""); err == nil {
 		t.Fatal("ancla vacía debe fallar")
 	}
-	// Reescritura coherente de la cadena (misma longitud) no coincide con el ancla.
-	ls := lines(t, p)
-	ls[0] = strings.Replace(ls[0], `"n":1`, `"n":7`, 1)
-	put(t, p, ls)
-	if _, err := CheckAnchor(p, anchor.Entries, anchor.Head); err == nil {
-		t.Fatal("registro alterado debe fallar")
+	// Una cadena reescrita entera es íntegra por sí misma; solo el ancla la
+	// delata.
+	forged := filepath.Join(t.TempDir(), "audit.jsonl")
+	write(t, forged, anchor.Entries)
+	write(t, forged, 2)
+	lsf := lines(t, forged)
+	lsf[0] = strings.Replace(lsf[0], `"n":1`, `"n":7`, 1)
+	rechain(t, forged, lsf)
+	if _, err := Verify(forged, Options{}); err != nil {
+		t.Fatalf("la cadena falsificada debe ser coherente: %v", err)
+	}
+	if _, err := CheckAnchor(forged, anchor.Entries, anchor.Head); err == nil || !strings.Contains(err.Error(), "reescrito") {
+		t.Fatalf("cadena reescrita debe fallar por el ancla: %v", err)
 	}
 }
 
@@ -74,4 +79,17 @@ func TestAppendReservedKeysOnlyAtTopLevel(t *testing.T) {
 	if _, err := Verify(p, Options{}); err != nil {
 		t.Fatal(err)
 	}
+}
+
+// rechain reescribe los prev para que la cadena vuelva a ser coherente, como
+// haría un atacante con acceso de escritura.
+func rechain(t *testing.T, p string, ls []string) {
+	t.Helper()
+	prev := Genesis
+	for i, line := range ls {
+		at := strings.Index(line, `"prev":"`) + len(`"prev":"`)
+		ls[i] = line[:at] + prev + line[at+len(prev):]
+		prev = sum([]byte(ls[i]))
+	}
+	put(t, p, ls)
 }

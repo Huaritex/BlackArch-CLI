@@ -200,8 +200,11 @@ orden contrario, indica cronología invertida. El JSON incluye `chronology` y
 `findings check --engagement ./lab --allow-ports 22,80/tcp,8000-8100,53/udp` compara el
 inventario con una lista permitida (global, no por host; `none` = ninguno) y
 termina con error si hay puertos abiertos fuera de ella: sirve como control de
-deriva de exposición en CI o tras un cambio. Los puertos indeterminados se
-informan aparte; no cuentan como infracción ni como limpios.
+deriva de exposición en CI o tras un cambio. Un puerto abierto en todas sus
+observaciones cuenta aunque discrepe el servicio; el resto de los
+indeterminados se informa aparte y no cuenta como infracción ni como limpio. Un
+inventario vacío es un error. Con `--strict` también falla si quedan puertos
+indeterminados o escaneos sin estado de puertos fuera del inventario.
 
 En `findings assets --engagement ./lab`, cada puerto considera las observaciones
 con la fecha de escaneo más reciente y todas las observaciones sin fecha de

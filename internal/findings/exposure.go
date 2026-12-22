@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -102,11 +103,16 @@ type ExposureReport struct {
 	Unexpected    []Exposure `json:"unexpected"`
 	OpenChecked   int        `json:"open_ports_checked"`
 	Indeterminate int        `json:"indeterminate_ports"` // no verificables: ni permitidos ni infracción
+	// SkippedLegacy cuenta escaneos archivados sin estado de puertos: quedan
+	// fuera del inventario, así que el resultado no los cubre.
+	SkippedLegacy int `json:"skipped_legacy_scans"`
 }
 
 // CheckExposure compara el inventario vigente (Assets) con la lista permitida.
-// Un puerto de estado indeterminado no se cuenta como infracción, pero se
-// informa aparte para que no pase por limpio.
+// Un puerto abierto en todas sus observaciones candidatas cuenta como abierto
+// aunque discrepen en el servicio. Si solo algunas lo dan por abierto (o
+// posiblemente abierto) no es infracción, pero se informa aparte para que no
+// pase por limpio.
 func CheckExposure(ctx context.Context, dir string, rules []PortRule) (ExposureReport, error) {
 	result, err := Assets(ctx, dir)
 	if err != nil {
@@ -119,23 +125,43 @@ func CheckExposure(ctx context.Context, dir string, rules []PortRule) (ExposureR
 }
 
 func exposureOf(result AssetsResult, rules []PortRule) ExposureReport {
-	report := ExposureReport{Unexpected: []Exposure{}}
+	report := ExposureReport{Unexpected: []Exposure{}, SkippedLegacy: result.SkippedLegacy}
 	for _, asset := range result.Assets {
-		report.Indeterminate += len(asset.IndeterminatePorts)
-		for _, port := range asset.OpenPorts {
+		check := func(protocol string, port int, services []ServiceID, observed ScanRef) {
 			report.OpenChecked++
-			allowed := false
 			for _, rule := range rules {
-				if rule.allows(port.Protocol, port.Port) {
-					allowed = true
-					break
+				if rule.allows(protocol, port) {
+					return
 				}
 			}
-			if !allowed {
-				report.Unexpected = append(report.Unexpected, Exposure{
-					Host: asset.Host, Protocol: port.Protocol, Port: port.Port,
-					Services: port.Services, Observed: port.ObservedIn,
-				})
+			report.Unexpected = append(report.Unexpected, Exposure{
+				Host: asset.Host, Protocol: protocol, Port: port, Services: services, Observed: observed,
+			})
+		}
+		for _, port := range asset.OpenPorts {
+			check(port.Protocol, port.Port, port.Services, port.ObservedIn)
+		}
+		for _, port := range asset.IndeterminatePorts {
+			open, maybe := 0, 0
+			var services []ServiceID
+			for _, observation := range port.Observations {
+				switch observation.State {
+				case ClassOpen:
+					open++
+					for _, service := range observation.Services {
+						if !slices.Contains(services, service) {
+							services = append(services, service)
+						}
+					}
+				case ClassAmbiguous:
+					maybe++
+				}
+			}
+			switch {
+			case open > 0 && open == len(port.Observations):
+				check(port.Protocol, port.Port, services, port.Observations[0].Evidence)
+			case open > 0 || maybe > 0:
+				report.Indeterminate++
 			}
 		}
 	}

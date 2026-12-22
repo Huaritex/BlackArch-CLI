@@ -134,10 +134,10 @@ type Options struct {
 	ExpectEntries int // 0 = no comprobar
 }
 
-// Verify comprueba la cadena completa del archivo.
 // maxReadTotal acota la memoria de Read (verify sí procesa en streaming).
 const maxReadTotal = 64 << 20
 
+// Verify comprueba la cadena completa del archivo.
 func Verify(path string, opts Options) (Report, error) { return verify(path, opts, nil) }
 
 // Read verifica la cadena completa y devuelve cada línea JSON cruda en la

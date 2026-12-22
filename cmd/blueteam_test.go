@@ -182,3 +182,46 @@ func TestFindingsCheckEmptyInventoryFailsAndStrict(t *testing.T) {
 		t.Fatalf("todo permitido y sin indeterminados: %v", err)
 	}
 }
+
+func TestFindingsCheckStrictAndServiceConflicts(t *testing.T) {
+	jsonOutput = false
+	e, _ := findingsFixture(t)
+	scan := func(name, ports string) string {
+		path := filepath.Join(t.TempDir(), name)
+		xml := `<nmaprun scanner="nmap"><host><status state="up"/><address addr="192.0.2.30" addrtype="ipv4"/><ports>` + ports +
+			`</ports></host><runstats><finished time="1700000000" exit="success"/></runstats></nmaprun>`
+		if err := os.WriteFile(path, []byte(xml), 0600); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	port := func(id, state, product string) string {
+		return `<port protocol="tcp" portid="` + id + `"><state state="` + state + `"/><service name="svc" product="` + product + `"/></port>`
+	}
+	c, _ := commandIO("")
+	c.Flags().String("engagement", e.Dir, "")
+	for _, file := range []string{
+		scan("a.xml", port("22", "open", "A")+port("445", "open", "A")),
+		scan("b.xml", port("22", "open", "B")+port("445", "closed", "A")),
+	} {
+		if err := runFindingsImport(c, []string{file}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	run := func(args ...string) (string, error) {
+		cc := newFindingsCheckCommand()
+		cc.Flags().String("engagement", e.Dir, "")
+		return runSub(t, cc, args...)
+	}
+	// 22 abierto en ambos con banners distintos: infracción aun sin --strict.
+	if out, err := run("--allow-ports", "80"); err == nil || !strings.Contains(out, "22/tcp") {
+		t.Fatalf("22 abierto en todas las observaciones debe marcarse: %v\n%s", err, out)
+	}
+	// 445 abierto/cerrado: indeterminado; solo --strict falla.
+	if out, err := run("--allow-ports", "22"); err != nil || !strings.Contains(out, "Indeterminados (no verificables): 1") {
+		t.Fatalf("sin --strict: %v\n%s", err, out)
+	}
+	if _, err := run("--allow-ports", "22", "--strict"); err == nil || !strings.Contains(err.Error(), "--strict") {
+		t.Fatalf("--strict debe fallar con indeterminados: %v", err)
+	}
+}

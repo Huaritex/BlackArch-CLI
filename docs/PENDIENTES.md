@@ -96,11 +96,17 @@ Registro de lo que cada fase dejó fuera. Se revisa al final del plan.
 - [ ] `--audit` en `verify` exige el directorio del engagement; no compara contra un `head` impreso en papel (eso sigue siendo `audit verify --expect-head`).
 - [ ] `findings check` solo ve lo importado: un puerto que ningún escaneo cubrió no es "limpio"; no hay aviso de cobertura (qué hosts/puertos se escanearon).
 
+- [ ] `findings check` no ve los puertos `open|filtered`/`unfiltered` con una sola observación (típico en UDP): `findings assets` no los lista, así que no cuentan ni como indeterminados. `--strict` tampoco los detecta.
+- [ ] `doctor` como chequeo defensivo y la ingesta de logs se ofrecieron para F7 y no se implementaron.
+
 ## F8 — calidad
-- [x] 11 fuzz targets (runner, engagement, textsafe, auditlog x2, findings, evidencebundle, catalog x2, query) ejecutados 15 s c/u en la fase; el job nocturno `fuzz.yml` los descubre solos.
+- [x] 12 fuzz targets (incluye `ParseAllowList`) (runner, engagement, textsafe x2, auditlog x2, findings x2, evidencebundle, catalog x2, query) ejecutados 15 s c/u en la fase; el job nocturno `fuzz.yml` los descubre solos.
 - [x] Fuzz halló que `auditlog.Append` rechazaba valores de texto "seq"/"prev" (falso positivo) y no cubría `Seq`/`PREV` (el decodificador de `Verify` no distingue mayúsculas): corregido comparando claves de primer nivel sin distinguir mayúsculas.
 - [x] Piso de cobertura 60 % en CI (cobertura total actual: 64,3 %).
 - [ ] Sin fuzz de: ZIP con firma (`signing`), `store` (FTS5 queries), `translate` (respuestas del modelo), parser de man pages, `capabilities`.
 - [ ] Cobertura baja: `cmd` 43 %, `internal/tui` 46 %, `input` 36 %, `store` 58 %, `install` 59 %, `theme` 64 %, `signing` 68 %, `evidencebundle` 70 %. El piso global no protege paquetes concretos.
 - [ ] Fuzz nocturno sin persistir corpus entre ejecuciones (cada noche parte de las semillas); valorar `actions/cache` del corpus.
 - [ ] Sin tests de mutación ni de propiedades fuera del fuzz.
+
+## Proceso
+- [ ] El commit `192eede` (ya publicado) salió con `huaritex@example.com` porque `.git/config` de este repo tiene ese correo. Decidir: corregir `git config user.email` y/o reescribir ese commit (requiere force-push).
