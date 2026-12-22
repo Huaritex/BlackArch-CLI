@@ -13,12 +13,12 @@
         "note": "Captura handshakes de las redes WiFi cercanas de forma automática."
       },
       {
-        "tool": "aircrack-ng",
-        "note": "Comprobar el handshake capturado y probar la clave con un diccionario."
-      },
-      {
         "tool": "mdk3",
         "note": "Forzar la desconexión de clientes (deauth) para acelerar la captura de un handshake."
+      },
+      {
+        "tool": "aircrack-ng",
+        "note": "Comprobar el handshake capturado y probar la clave con un diccionario."
       },
       {
         "tool": "hostapd-wpe",

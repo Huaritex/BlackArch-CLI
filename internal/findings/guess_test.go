@@ -112,3 +112,36 @@ func TestAssetsForgetProbedServiceAfterClose(t *testing.T) {
 		t.Fatalf("%+v", port)
 	}
 }
+
+// Sin -sV nmap puede omitir <service>: eso no identifica nada, ni compite, ni
+// borra lo identificado antes, y tampoco es una adivinanza.
+func TestMissingServiceDoesNotReplaceIdentified(t *testing.T) {
+	dir, hashes := guessLab(t, guessScan(100, "open", probedHTTP), guessScan(200, "open", ""))
+	ctx := context.Background()
+	collection, err := List(ctx, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	finding := collection.Findings[0]
+	identified, guessed := finding.Split()
+	if len(identified) != 1 || identified[0].Name != "http" || len(guessed) != 0 || finding.Services[0].Name != "http" || len(finding.Evidence) != 2 {
+		t.Fatalf("list: %+v", finding)
+	}
+	for _, service := range finding.Services {
+		if service.Guessed {
+			t.Fatalf("un servicio vacío no es una adivinanza: %+v", service)
+		}
+	}
+	diff, err := Diff(ctx, dir, hashes[0], hashes[1])
+	if err != nil || len(diff.Entries) != 0 {
+		t.Fatalf("diff: %+v %v", diff, err)
+	}
+	assets, err := Assets(ctx, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	port := assets.Assets[0].OpenPorts[0]
+	if port.Services[0].Name != "http" || port.Guessed || port.ServicesFrom == nil || port.ServicesFrom.SHA256 != hashes[0] || port.PortGuess != nil {
+		t.Fatalf("assets: %+v", port)
+	}
+}

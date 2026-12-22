@@ -111,6 +111,9 @@ func runFindingsList(cmd *cobra.Command, _ []string) error {
 				services = append(services, "adivinado por puerto: "+label)
 			}
 		}
+		if len(services) == 0 {
+			services = append(services, "sin identificar")
+		}
 		rows = append(rows, []string{finding.Host, fmt.Sprintf("%d/%s", finding.Port, finding.Protocol), truncate(strings.Join(services, "; "), descriptionMaxLen), strconv.Itoa(len(finding.Evidence))})
 	}
 	if len(rows) > 0 {
@@ -163,7 +166,11 @@ func guessableLabels(services []findings.ServiceID, guessed bool) string {
 func serviceLabels(services []findings.ServiceID) string {
 	labels := make([]string, 0, len(services))
 	for _, service := range services {
-		labels = append(labels, strings.TrimSpace(service.Name+" "+service.Product+" "+service.Version))
+		label := strings.TrimSpace(service.Name + " " + service.Product + " " + service.Version)
+		if label == "" {
+			label = "sin identificar"
+		}
+		labels = append(labels, label)
 	}
 	if len(labels) == 0 {
 		return "-"
@@ -263,7 +270,11 @@ func runFindingsAssets(cmd *cobra.Command, _ []string) error {
 		for _, port := range asset.OpenPorts {
 			label := guessableLabels(port.Services, port.Guessed)
 			if port.ServicesFrom != nil {
-				label += fmt.Sprintf(" [identificado en %s; el último solo adivinó %s]", safeCell(port.ServicesFrom.SHA256, 12), serviceLabels(port.PortGuess))
+				latest := "el último no identificó el servicio"
+				if port.PortGuess != nil {
+					latest = "el último solo adivinó " + serviceLabels(port.PortGuess)
+				}
+				label += fmt.Sprintf(" [identificado en %s; %s]", safeCell(port.ServicesFrom.SHA256, 12), latest)
 			}
 			ports = append(ports, fmt.Sprintf("%d/%s %s", port.Port, safeCell(port.Protocol, 8), label))
 		}

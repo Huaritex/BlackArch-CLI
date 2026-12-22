@@ -166,8 +166,8 @@ El plan se dio por perdido al definir F7 y F8, así que lo entregado no correspo
 - [ ] F6.5: solo hay un diccionario de sinónimos corto (el plan pide ~300 términos).
 - [ ] F7.1–F7.3: resumen PCAP (talkers, DNS, SNI), import de logs Zeek, MITRE ATT&CK en playbooks.
 - [ ] F7.4: `index` dice «experimental» pero sigue en la ayuda principal.
-- [ ] F8: cobertura `cmd` 46,4 % (meta 65) y `tui` 45,8 % (meta 55); sin fuzz de `pcapsummary`; 12 fichas (meta 60); «top 20» y hallazgos de Meridian sin verificar.
+- [ ] F8: cobertura `cmd` y `tui` bajo la meta (65 % y 55 %); sin fuzz de `pcapsummary`; 12 fichas (meta 60); «top 20» sin verificar.
 - [x] F0.4: todas las actions fijadas por SHA (lo comprueba `workflows_test.go`).
 - [ ] `release.yml` sigue usando GoReleaser `~> v2` (versión no fijada) y no se ha probado desde el cambio: solo corre al publicar un tag.
-- [ ] Hitos: no se etiquetó `v0.2.0` ni posteriores; el criterio de `v0.2.0` (F1 y F2 cerradas) no se cumple.
+- [ ] Hitos: no se etiquetó `v0.2.0` ni posteriores. F1 y F2 están cerradas, pero `v0.2.0` exige además que todas las pruebas adversariales del informe estén convertidas en tests; no se ha cotejado una por una.
 - [x] F1.2: bidi e invisibles quedan como escape visible (`\u202e`), también en `report`. Se conservan ZWJ/ZWNJ (emoji y persa) y se descarta el BOM inicial.

@@ -203,6 +203,8 @@ type endpointView struct {
 	services []ServiceID
 	// guessed: abierto y con todos sus servicios adivinados por puerto.
 	guessed bool
+	// unidentified: ningún servicio identificado (adivinado o sin datos).
+	unidentified bool
 }
 
 func viewsOf(state ScanState) (map[endpointKey]endpointView, error) {
@@ -218,6 +220,8 @@ func viewsOf(state ScanState) (map[endpointKey]endpointView, error) {
 		view.services = append(view.services, port.Service)
 		guessed := class == ClassOpen && state.guessed[variantKey{key, port.Service}]
 		view.guessed = guessed && (!seen || view.guessed)
+		identified := !guessed && port.Service != (ServiceID{})
+		view.unidentified = !identified && (!seen || view.unidentified)
 		views[key] = view
 	}
 	return views, nil
@@ -324,8 +328,8 @@ func Diff(ctx context.Context, dir, beforeSelector, afterSelector string) (DiffR
 func classifyChange(b, a endpointView) string {
 	switch {
 	case a.class == ClassOpen && b.class == ClassOpen:
-		// Una adivinanza no permite afirmar que el servicio cambió.
-		if a.guessed || b.guessed || serviceSetsEqual(b.services, a.services) {
+		// Sin identificación en ambos lados no se puede afirmar un cambio.
+		if a.unidentified || b.unidentified || serviceSetsEqual(b.services, a.services) {
 			return ""
 		}
 		return ChangeService
@@ -419,7 +423,7 @@ func Assets(ctx context.Context, dir string) (AssetsResult, error) {
 			switch {
 			case view.class != ClassOpen:
 				delete(identified, key)
-			case !view.guessed:
+			case !view.unidentified:
 				identified[key] = assetObservation{view: view, scan: index}
 			}
 		}
@@ -430,18 +434,22 @@ func Assets(ctx context.Context, dir string) (AssetsResult, error) {
 		if err := ctx.Err(); err != nil {
 			return result, err
 		}
-		// Una adivinanza no compite con un servicio identificado.
+		// Lo no identificado no compite con un servicio identificado; entre lo no
+		// identificado, una adivinanza informa más que nada.
 		first := candidates[0]
 		for _, item := range candidates {
-			if !item.view.guessed {
+			if !item.view.unidentified {
 				first = item
 				break
+			}
+			if item.view.guessed {
+				first = item
 			}
 		}
 		conflict := false
 		for _, other := range candidates {
 			if first.view.class != other.view.class ||
-				(first.view.class == ClassOpen && first.view.guessed == other.view.guessed && !serviceSetsEqual(first.view.services, other.view.services)) {
+				(first.view.class == ClassOpen && !first.view.unidentified && !other.view.unidentified && !serviceSetsEqual(first.view.services, other.view.services)) {
 				conflict = true
 				break
 			}
@@ -461,9 +469,12 @@ func Assets(ctx context.Context, dir string) (AssetsResult, error) {
 		}
 		if first.view.class == ClassOpen {
 			port := AssetPort{Protocol: key.Protocol, Port: key.Port, Services: first.view.services, Guessed: first.view.guessed, ObservedIn: refOf(scans[first.scan])}
-			if earlier, ok := identified[key]; ok && first.view.guessed {
+			if earlier, ok := identified[key]; ok && first.view.unidentified {
 				from := refOf(scans[earlier.scan])
-				port.Services, port.ServicesFrom, port.PortGuess, port.Guessed = earlier.view.services, &from, first.view.services, false
+				if first.view.guessed {
+					port.PortGuess = first.view.services
+				}
+				port.Services, port.ServicesFrom, port.Guessed = earlier.view.services, &from, false
 			}
 			if len(candidates) > 1 {
 				for _, item := range candidates {

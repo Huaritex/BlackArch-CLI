@@ -21,6 +21,9 @@ import (
 // originCatalog marca las herramientas resueltas desde el catálogo BlackArch.
 const originCatalog = "catálogo BlackArch"
 
+// originLocalCatalog: entradas de Arch que la CLI añade a su catálogo.
+const originLocalCatalog = "catálogo local"
+
 // fallbackRenderWidth se usa cuando stdout no es una TTY (ej. al pipear la
 // salida a otro comando) y term.GetSize no puede determinar el ancho.
 const fallbackRenderWidth = 100
@@ -103,6 +106,9 @@ func runShow(cmd *cobra.Command, args []string) error {
 		repository = tool.Origin
 		if repository == "" {
 			repository = store.OriginBlackArch
+		}
+		if repository == store.OriginArch {
+			origin = originLocalCatalog
 		}
 		doc, err = docs.ResolveWithOptions(ctx, db, tool, opts)
 	case errors.Is(err, store.ErrToolNotFound):

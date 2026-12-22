@@ -340,15 +340,15 @@ func normalize(all *observationSet) []Finding {
 		finding := Finding{Host: endpoint.host, Protocol: endpoint.protocol, Port: endpoint.port, Services: []ServiceObservation{}}
 		evidence := map[string]bool{}
 		for service, sources := range services {
-			finding.Services = append(finding.Services, ServiceObservation{Name: service.name, Product: service.product, Version: service.version, Evidence: sortedKeys(sources), Guessed: !all.identified[endpoint][service]})
+			finding.Services = append(finding.Services, ServiceObservation{Name: service.name, Product: service.product, Version: service.version, Evidence: sortedKeys(sources), Guessed: !all.identified[endpoint][service] && service != (serviceKey{})})
 			for hash := range sources {
 				evidence[hash] = true
 			}
 		}
 		sort.Slice(finding.Services, func(i, j int) bool {
 			a, b := finding.Services[i], finding.Services[j]
-			if a.Guessed != b.Guessed {
-				return b.Guessed
+			if a.rank() != b.rank() {
+				return a.rank() < b.rank()
 			}
 			if a.Name != b.Name {
 				return a.Name < b.Name
