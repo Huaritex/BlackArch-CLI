@@ -20,11 +20,18 @@ func TestSanitize(t *testing.T) {
 	}
 }
 
-func TestSanitizeStripsBidiAndZeroWidth(t *testing.T) {
+func TestSanitizeShowsBidiAndZeroWidth(t *testing.T) {
 	in := "admin\u202e txt.exe\u200b\u2066x\u2069\ufeff ok\u200d\u200c"
 	got := Sanitize(in)
-	want := "admin txt.exex ok\u200d\u200c"
+	want := `admin\u202e txt.exe\u200b\u2066x\u2069\ufeff ok` + "\u200d\u200c"
 	if got != want {
 		t.Fatalf("got %q want %q", got, want)
+	}
+}
+
+func TestSanitizeDropsLeadingBOMAndIsIdempotent(t *testing.T) {
+	got := Sanitize("\ufeffa\u202eb")
+	if got != `a\u202eb` || Sanitize(got) != got {
+		t.Fatalf("%q", got)
 	}
 }

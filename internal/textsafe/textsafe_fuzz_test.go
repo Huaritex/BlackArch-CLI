@@ -38,7 +38,7 @@ func FuzzIsInvisible(f *testing.F) {
 		f.Add(r)
 	}
 	f.Fuzz(func(t *testing.T, r rune) {
-		if IsInvisible(r) && utf8.ValidRune(r) && Sanitize(string(r)) != "" {
+		if IsInvisible(r) && utf8.ValidRune(r) && strings.ContainsRune(Sanitize("x"+string(r)), r) {
 			t.Fatalf("%U es invisible pero Sanitize lo conserva", r)
 		}
 		if strings.ContainsRune(Sanitize("x"+string(r)+"y"), 0x1b) {

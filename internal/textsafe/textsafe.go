@@ -3,14 +3,16 @@
 package textsafe
 
 import (
+	"fmt"
 	"strings"
 	"unicode"
 )
 
 // Sanitize descarta caracteres de control (C0, DEL, C1) salvo \n y \t, y
 // elimina ESC junto con el resto de la secuencia CSI/OSC reconocible para
-// que no queden restos legibles como "]52;c;...". Sanear la ENTRADA de
-// glamour/lipgloss; nunca su salida.
+// que no queden restos legibles como "]52;c;...". Los invisibles que reordenan
+// o disfrazan texto quedan como escape visible (\u202e), para que se vea que
+// había algo. Sanear la ENTRADA de glamour/lipgloss; nunca su salida.
 func Sanitize(s string) string {
 	var b strings.Builder
 	b.Grow(len(s))
@@ -24,7 +26,10 @@ func Sanitize(s string) string {
 			b.WriteRune(r)
 		case r == '\r':
 			// descartado: permite sobrescribir la línea visible
-		case unicode.IsControl(r), IsInvisible(r):
+		case unicode.IsControl(r):
+		case r == 0xfeff && i == 0: // BOM inicial: es una marca de codificación
+		case IsInvisible(r):
+			fmt.Fprintf(&b, `\u%04x`, r)
 		default:
 			b.WriteRune(r)
 		}

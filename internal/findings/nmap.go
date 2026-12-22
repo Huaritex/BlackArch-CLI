@@ -8,6 +8,8 @@ import (
 	"net/netip"
 	"strings"
 	"unicode"
+
+	"github.com/huaritex/blackarch-cli/internal/textsafe"
 )
 
 const MaxXMLBytes = 32 << 20
@@ -137,12 +139,14 @@ func (h Host) IPs() []string {
 }
 
 func escape(s string) string {
+	// Los controles pasan a espacio; los invisibles quedan como escape visible.
 	s = strings.Map(func(r rune) rune {
 		if unicode.IsControl(r) {
 			return ' '
 		}
 		return r
 	}, s)
+	s = textsafe.Sanitize(s)
 	r := strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", "|", "&#124;", "`", "&#96;", "*", "&#42;", "_", "&#95;", "[", "&#91;", "]", "&#93;", "\\", "&#92;")
 	return r.Replace(s)
 }
