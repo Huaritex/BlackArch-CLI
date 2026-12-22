@@ -152,7 +152,8 @@ pregunta de la CLI y no es `--noconfirm`. El stdin de sudo/pacman es siempre la
 terminal, nunca el de la CLI. Las instalaciones se registran en
 `install-audit.jsonl`.
 
-`BLACKARCH_AI_PROVIDER` selecciona OpenRouter, Claude, Codex o auto. Los
+`BLACKARCH_AI_PROVIDER` selecciona OpenRouter, Claude, Codex o auto. OpenRouter
+exige `OPENROUTER_MODEL`: no reintroducir un modelo por defecto. Los
 adaptadores CLI reciben prompts por stdin con herramientas restringidas;
 las respuestas jamás se convierten en ejecución de playbooks. La configuración
 administrada de cada proveedor puede seguir aplicándose. Los tests utilizan
@@ -174,3 +175,9 @@ conserva los hashes que la respaldan, sin inventar temporalidad/severidad.
 `findings import/list` no depende del catálogo ni de IA. `report [xml]` usa
 el modo puntual existente cuando recibe archivo, y la colección archivada
 cuando se omite. Los reportes son de solo lectura salvo --output explícito.
+
+El Markdown externo se muestra solo con `render.Markdown`/`PlainMarkdown`:
+Glamour decodifica referencias (`&#27;`) después del saneado, así que se vigila
+su salida. `<service method="table">` es una adivinanza por puerto: se deriva
+del XML en cada lectura y no entra en `ServiceID` ni en el índice persistido
+(cambiarlo invalida los engagements existentes).

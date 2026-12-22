@@ -6,7 +6,7 @@ Registro de lo que cada fase dejó fuera. Se revisa al final del plan.
 - [x] Tests de `translate` (saneo antes de cachear y al leer cache) y de punta a punta de `ask`, `translate` y `search` con texto hostil.
 - [ ] Auditar una por una las salidas de texto de los demás comandos (`compare`, `show`, `favorites`, `feedback`, etc.) para confirmar que ninguna imprime texto externo sin `textsafe`.
 - [x] `search` y `ask` imprimían categoría y descripción sin sanear si la base no venía de la importación; ahora se sanea al leer de `store`.
-- [x] `show` respeta `NO_COLOR` (resuelto en F6).
+- [x] `show` no emite ANSI con `NO_COLOR`, `--theme plain` ni fuera de una terminal.
 
 ## Abiertos del informe (fases siguientes)
 - [ ] Limpieza de rutas personales en `docs/evaluacion-tecnica.md`.
@@ -41,12 +41,12 @@ Registro de lo que cada fase dejó fuera. Se revisa al final del plan.
 
 ## F2 — correctitud
 - [ ] Puertos: las plantillas fijas escanean solo los 1000 más comunes de nmap (p. ej. Redis 6379 no aparece). Requiere plantillas parametrizadas (`--ports`, `--top-ports`): se resuelve en F5.
-- [ ] `doctor` informa "OK (openrouter)" solo por haber clave; no valida que `OPENROUTER_MODEL` exista. Añadir un chequeo opcional (`doctor --online`) contra `/api/v1/models`.
-- [ ] Mensaje de error HTTP de OpenRouter: sugerir revisar `OPENROUTER_MODEL` ante un 404.
+- [x] `doctor` avisa si falta `OPENROUTER_MODEL` y `doctor --online` comprueba que exista.
+- [x] Un 404 de OpenRouter sugiere revisar `OPENROUTER_MODEL`.
 - [ ] `ask` degradado sigue saliendo con rc=0 (hay resultados válidos y el aviso es explícito, `ai_failed` en JSON). Valorar un `--strict` que devuelva rc≠0.
 - [ ] `semantic.go` y la TUI (`internal/tui/commands.go`) usan `Recommend` sin `OnFallback`: la TUI no avisa cuando la IA falló.
 - [ ] `theme` usa `LookupEnv("NO_COLOR")` (presente aunque esté vacío); `render` sigue la especificación (no vacío). Unificar.
-- [ ] Modelo por defecto fijado a `google/gemini-3.5-flash`: se retirará algún día; considerar el alias `~google/gemini-flash-latest` o un chequeo en `doctor`.
+- [x] Ya no hay modelo por defecto. Quien solo exportaba `OPENROUTER_API_KEY` debe definir también `OPENROUTER_MODEL`.
 - [ ] TUI a 80x24 con problemas de layout (informe original): sin revisar aún.
 
 ## F3 — catálogo con repos de Arch
@@ -82,7 +82,7 @@ Registro de lo que cada fase dejó fuera. Se revisa al final del plan.
 - [x] TUI: la barra de estado se trunca al ancho y tiene versión compacta (<100 cols); antes medía 113 cols a 80 y desplazaba los paneles. La ayuda parte las líneas largas y cabe en 80x24.
 - [x] TUI: el asistente muestra el fallo del proveedor de IA (causa saneada) en vez de parecer una búsqueda normal.
 - [ ] Revisión a 80x24 solo automatizada para browse, ask, resultados y ayuda; faltan detalle, playbooks, confirmación/instalación y terminales de <80 cols.
-- [ ] `doctor` no valida el modelo configurado (`doctor --online`): no hecho en F6, sin alcance acordado (requiere red y gasta crédito).
+- [x] `doctor --online` valida el modelo (lista pública, sin clave ni gasto).
 - [ ] `list`, `favorites` y `compare` no muestran el origen.
 - [ ] El aviso de fallo de IA en la TUI usa el proveedor por defecto (`assist.Recommender` con `translate.New`), no `--provider`, igual que antes.
 
@@ -111,6 +111,36 @@ Registro de lo que cada fase dejó fuera. Se revisa al final del plan.
 - [ ] Fuzz nocturno sin persistir corpus entre ejecuciones (cada noche parte de las semillas); valorar `actions/cache` del corpus.
 - [ ] Sin tests de mutación ni de propiedades fuera del fuzz.
 
+## Bloque 2 — lo que quedó abierto
+- [ ] No se verificó si `unicornscan`, `amap` y `braa` (playbook `network-scan`) siguen mantenidos; no se marcaron como heredados sin una fuente.
+- [ ] Un manual cuyo Markdown genera controles (referencias como `&#27;`) se muestra sin color; no se avisa al usuario.
+- [ ] `run --no-import` avisa de un XML inválido pero termina con rc=0.
+- [ ] `engagement export` no comprueba locks ni eventos `evidence_failed`.
+
+## Hallazgos de Meridian (`auditoria-meridian-2026-12-18.md`)
+
+| # | Tema | Estado |
+| --- | --- | --- |
+| 1 | `ask` oculta errores del proveedor | Resuelto |
+| 2 | Modelo por defecto inexistente | Resuelto |
+| 3 | `method`/`conf` ignorados | Resuelto |
+| 4 | XML inválido como `step_completed` | Resuelto |
+| 5 | README de `run` | Resuelto |
+| 6 | `compare nmap` falla | Resuelto (requiere `update`; el catálogo inicial no incluye Arch) |
+| 7 | Alcance sin límites | Resuelto |
+| 8 | Auditoría manipulable | Parcial: hay cadena de hashes; no se registran usuario, host, versión de nmap, exit code ni SHA256 del artefacto |
+| 9 | `nmap` por `PATH` | Parcial: se registran ruta y huella; la confirmación no muestra la ruta |
+| 10 | Caracteres bidi en reportes | Resuelto |
+| 11 | Locks sin dueño | Resuelto |
+| 12 | Ventana de autorización | Resuelto |
+| 13 | CIDR con exclusiones | Pendiente (bloque 4) |
+| 14 | `show` emite ANSI | Resuelto |
+| 15 | Búsqueda no cruza idiomas | Pendiente (bloque 5) |
+| 16 | `history ask` de frases fijas | Pendiente |
+| 17 | TUI: categoría vacía, `/`, OSC 11 | Pendiente (bloque 5) |
+| 18 | Alias `E<n>` por SHA | Sin cambio (documentado) |
+| 19 | Tabla de `doctor` muy ancha | Pendiente |
+
 ## Proceso
 - [x] Los commits posteriores a `40817cd` se reescribieron el 2026-12-22 para corregir dos con `huaritex@example.com`, y se cambió `user.email` del repo. GitHub puede seguir sirviendo los objetos antiguos a quien tenga su SHA.
 - [ ] `run --ports ""` y `export --sign --key ""` tratan el valor vacío como ausente (escaneo por defecto / clave por defecto); valorar rechazarlos.
@@ -125,10 +155,10 @@ El plan se dio por perdido al definir F7 y F8, así que lo entregado no correspo
 - [x] F1.6: el audit registra huellas de scope, autorización y nmap; `report` y `findings list` verifican la cadena (`--ignore-audit` para forzar).
 - [ ] `findings assets/check/diff/scans` y `export` no aplican el mismo criterio que `report` (`export` ya se niega con la cadena rota; los demás no la miran).
 - [ ] La huella de nmap se calcula justo antes de lanzarlo: no cubre un reemplazo entre ambos instantes ni las librerías o scripts NSE que cargue.
-- [ ] F2.2: `doctor` no valida el modelo (y sigue habiendo un modelo por defecto fijo).
-- [ ] F2.3: `show` no quita ANSI cuando stdout no es TTY.
-- [ ] F2.5–F2.9: separar repo/categoría en `show`, marcar servicios adivinados por tabla (`method`/`conf`), evento `evidence_failed`, prefijos en `history compare`, PID y hora en locks (verificar F2.5).
-- [ ] F3: agregar masscan, aircrack-ng, hashcat y john a los playbooks.
+- [x] F2.2: sin modelo por defecto; `doctor --online` lo valida (el plan pedía que `doctor` consultara siempre; se dejó tras un flag porque `doctor` promete no usar la red).
+- [x] F2.3: `show` sin ANSI en pipe, `NO_COLOR` y tema plain; `update` sin spinner fuera de terminal.
+- [x] F2.4–F2.9: README, repo/categoría, servicios adivinados, `evidence_failed`, prefijos en `history`, locks con dueño.
+- [x] F3: nmap, masscan, aircrack-ng, hashcat y john en los playbooks.
 - [ ] F4.1: el paquete exportado no incluye `audit.jsonl`, `scope.json` ni `AUTHORIZATION.md` (solo ancla del audit).
 - [ ] F4.2–F4.6: hallazgos manuales, `findings diff --fail-on`, SARIF/CSV, enriquecimiento CVE offline, IDs estables en reportes.
 - [ ] F5: plantillas `nmap-udp-top`, `http-probe`, `web-content`; `timing`; división de CIDR con exclusiones.
@@ -140,4 +170,4 @@ El plan se dio por perdido al definir F7 y F8, así que lo entregado no correspo
 - [x] F0.4: todas las actions fijadas por SHA (lo comprueba `workflows_test.go`).
 - [ ] `release.yml` sigue usando GoReleaser `~> v2` (versión no fijada) y no se ha probado desde el cambio: solo corre al publicar un tag.
 - [ ] Hitos: no se etiquetó `v0.2.0` ni posteriores; el criterio de `v0.2.0` (F1 y F2 cerradas) no se cumple.
-- [ ] F1.2, desviación del plan: `textsafe.Sanitize` elimina bidi y zero-width en silencio; el plan pedía dejarlos como escape visible (`\u202e`) para que el analista vea que había algo.
+- [x] F1.2: bidi e invisibles quedan como escape visible (`\u202e`), también en `report`. Se conservan ZWJ/ZWNJ (emoji y persa) y se descarta el BOM inicial.
