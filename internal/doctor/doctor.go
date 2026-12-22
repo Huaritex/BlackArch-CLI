@@ -113,6 +113,7 @@ func Run(ctx context.Context, cfg Config) (Report, error) {
 	checks = append(checks, checkNmap(ctx, cfg))
 	checks = append(checks, checkDTD(cfg))
 	checks = append(checks, checkEvidence(cfg))
+	checks = append(checks, checkLocks(cfg))
 	checks = append(checks, checkAI(cfg))
 
 	if err := ctx.Err(); err != nil {

@@ -105,8 +105,8 @@ func TestHappyPathReady(t *testing.T) {
 		}
 		t.Fatalf("resultado %q, quería %q", r.Summary.Result, ResultReady)
 	}
-	if len(r.Checks) != 9 {
-		t.Fatalf("checks = %d, quería 9", len(r.Checks))
+	if len(r.Checks) != 10 {
+		t.Fatalf("checks = %d, quería 10", len(r.Checks))
 	}
 }
 

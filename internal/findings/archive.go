@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/huaritex/blackarch-cli/internal/engagement"
+	"github.com/huaritex/blackarch-cli/internal/lockfile"
 )
 
 const (
@@ -530,12 +531,8 @@ func acquireImportLock(ctx context.Context, root *os.Root) (func() error, error)
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		file, err := root.OpenFile(".import.lock", os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+		err := lockfile.Create(root, ".import.lock")
 		if err == nil {
-			if err := file.Close(); err != nil {
-				_ = root.Remove(".import.lock")
-				return nil, err
-			}
 			return func() error { return root.Remove(".import.lock") }, nil
 		}
 		if !os.IsExist(err) {
@@ -548,7 +545,7 @@ func acquireImportLock(ctx context.Context, root *os.Root) (func() error, error)
 		case <-ctx.Done():
 			return nil, ctx.Err()
 		case <-timeout.C:
-			return nil, errors.New("archivo de evidencia ocupado (.import.lock)")
+			return nil, fmt.Errorf("archivo de evidencia ocupado (.import.lock, %s)", lockfile.Describe(root, ".import.lock"))
 		case <-ticker.C:
 		}
 	}

@@ -24,7 +24,7 @@ func init() {
 		Args: cobra.NoArgs,
 		RunE: runDoctor,
 	}
-	c.Flags().StringVar(&doctorDir, "dir", "", "directorio de evidencia a verificar (por defecto, el de datos)")
+	c.Flags().StringVar(&doctorDir, "dir", "", "engagement o directorio de evidencia a verificar, incluidos sus locks (por defecto, el de datos)")
 	rootCmd.AddCommand(c)
 }
 

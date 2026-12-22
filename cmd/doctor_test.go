@@ -135,7 +135,7 @@ func TestDoctorJSONIsValidAndFailsOnFail(t *testing.T) {
 	if jerr := json.Unmarshal(out.Bytes(), &decoded); jerr != nil {
 		t.Fatalf("JSON inválido: %v\n%s", jerr, out.String())
 	}
-	if len(decoded.Checks) != 9 || decoded.Summary.Result != doctor.ResultFailed || decoded.Summary.Fail == 0 {
+	if len(decoded.Checks) != 10 || decoded.Summary.Result != doctor.ResultFailed || decoded.Summary.Fail == 0 {
 		t.Fatalf("JSON = %+v", decoded.Summary)
 	}
 }

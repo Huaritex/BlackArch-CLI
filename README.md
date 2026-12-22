@@ -268,8 +268,10 @@ hasta 100.000 variantes únicas de host/protocolo/puerto/servicio. Las
 operaciones rechazan enlaces simbólicos y archivos de evidencia
 con permisos abiertos o contenido alterado respecto de su hash. El directorio
 `evidence/` es reservado: no agregues archivos manualmente. Un cierre abrupto
-puede dejar `.import.lock`; comprobá que no haya una importación activa antes
-de quitarlo y reintentar. No se elimina automáticamente un bloqueo ajeno.
+puede dejar `.run.lock` o `evidence/.import.lock`. Ambos guardan PID, host y
+hora de inicio; `doctor --dir ./lab` dice si el dueño sigue vivo o el lock quedó
+huérfano. Comprobá que no haya una ejecución o importación activa antes de
+quitarlo a mano: no se elimina automáticamente ningún bloqueo.
 
 `findings list` y `report` sin archivo vuelven a validar toda la evidencia
 contra el alcance **actual**. Si cambió y una IP ya no está permitida, fallan

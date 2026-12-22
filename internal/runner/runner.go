@@ -19,6 +19,7 @@ import (
 	"github.com/huaritex/blackarch-cli/internal/auditlog"
 	"github.com/huaritex/blackarch-cli/internal/engagement"
 	"github.com/huaritex/blackarch-cli/internal/input"
+	"github.com/huaritex/blackarch-cli/internal/lockfile"
 )
 
 var ErrCancelled = errors.New("ejecución cancelada")
@@ -138,15 +139,16 @@ func (r Runner) Run(ctx context.Context, dir, slug, target string, stdin io.Read
 	if err := e.Scope.CheckWindow(now()); err != nil {
 		return result, err
 	}
-	lock, err := os.OpenFile(filepath.Join(e.Dir, ".run.lock"), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+	lockRoot, err := os.OpenRoot(e.Dir)
 	if err != nil {
-		return result, fmt.Errorf("engagement ocupado o bloqueado (.run.lock): %w", err)
-	}
-	if err := lock.Close(); err != nil {
 		return result, err
 	}
+	defer lockRoot.Close()
+	if err := lockfile.Create(lockRoot, ".run.lock"); err != nil {
+		return result, fmt.Errorf("engagement ocupado o bloqueado (.run.lock, %s): %w", lockfile.Describe(lockRoot, ".run.lock"), err)
+	}
 	defer func() {
-		if err := os.Remove(filepath.Join(e.Dir, ".run.lock")); retErr == nil && err != nil {
+		if err := lockRoot.Remove(".run.lock"); retErr == nil && err != nil {
 			retErr = err
 		}
 	}()
