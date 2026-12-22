@@ -68,10 +68,6 @@ func Sync(ctx context.Context, db *store.DB) (SyncResult, error) {
 	return SyncWithSource(ctx, db, WithArch(BlackArchSource{URL: sourceURL}))
 }
 
-func syncFrom(ctx context.Context, db *store.DB, url string) (SyncResult, error) {
-	return SyncWithSource(ctx, db, BlackArchSource{URL: url})
-}
-
 func (source BlackArchSource) Fetch(ctx context.Context) ([]Tool, error) {
 	tools, _, err := source.FetchWithStats(ctx)
 	return tools, err
