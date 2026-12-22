@@ -8,6 +8,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
+	"github.com/huaritex/blackarch-cli/internal/store"
 	"github.com/huaritex/blackarch-cli/internal/textsafe"
 )
 
@@ -303,7 +304,8 @@ func (m Model) previewPanelView() string {
 		"",
 		titleStyle.Render(textsafe.Sanitize(tool.Name)) + favMark,
 		labelStyle.Render("Categoría:") + " " + textsafe.Sanitize(tool.Category),
-		labelStyle.Render("Versión:") + " " + textsafe.Sanitize(tool.Version),
+		labelStyle.Render("Versión:") + " " + toolVersionLabel(tool),
+		labelStyle.Render("Repositorio:") + " " + toolRepoLabel(tool),
 		labelStyle.Render("Fuente:") + " " + truncate(textsafe.Sanitize(tool.Homepage), max(1, w-4)),
 		"",
 		descStyle.Render(textsafe.Sanitize(tool.Description)),
@@ -325,4 +327,18 @@ func (m Model) statusBarView() string {
 		return statusBarStyle.Render("↑/k ↓/j categorías · tab/→ herramientas · f favorito · i instalar · a preguntar · p playbooks · ? ayuda · q salir")
 	}
 	return statusBarStyle.Render("↑/k ↓/j mover · / filtrar · enter abrir · tab/← categorías · f favorito · i instalar · a preguntar · p playbooks · ? ayuda · q salir")
+}
+
+func toolRepoLabel(tool store.Tool) string {
+	if tool.Origin == store.OriginArch {
+		return "repos oficiales de Arch"
+	}
+	return "BlackArch"
+}
+
+func toolVersionLabel(tool store.Tool) string {
+	if tool.Version == "" {
+		return "la que indique pacman"
+	}
+	return textsafe.Sanitize(tool.Version)
 }

@@ -210,11 +210,29 @@ func showHeader(tool store.Tool, source, origin string, translated bool) string 
 	lines := []string{
 		titleStyle.Render(tool.Name),
 		fmt.Sprintf("%s %s", labelStyle.Render("Categoría:"), tool.Category),
-		fmt.Sprintf("%s %s", labelStyle.Render("Versión:"), tool.Version),
+		fmt.Sprintf("%s %s", labelStyle.Render("Versión:"), versionLabel(tool)),
+		fmt.Sprintf("%s %s", labelStyle.Render("Repositorio:"), repoLabel(tool)),
 		fmt.Sprintf("%s %s", labelStyle.Render("Origen:"), origin),
 		fmt.Sprintf("%s %s", labelStyle.Render("Fuente:"), source),
 		fmt.Sprintf("%s %s", labelStyle.Render("Traducido:"), translatedLabel),
 	}
 
 	return lipgloss.JoinVertical(lipgloss.Left, lines...)
+}
+
+// repoLabel nombra el repositorio de pacman del que sale la herramienta.
+func repoLabel(tool store.Tool) string {
+	if tool.Origin == store.OriginArch {
+		return "repos oficiales de Arch"
+	}
+	return "BlackArch"
+}
+
+// versionLabel evita mostrar una versión vacía: las herramientas de Arch no
+// guardan versión porque la fija el repo en cada momento.
+func versionLabel(tool store.Tool) string {
+	if tool.Version == "" {
+		return "la que indique pacman"
+	}
+	return tool.Version
 }

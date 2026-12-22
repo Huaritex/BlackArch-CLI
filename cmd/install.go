@@ -60,7 +60,11 @@ func runInstall(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("obtener herramienta: %w", err)
 	}
 
-	fmt.Fprintf(out, "%s\n%s\n\n", tool.Name, tool.Description)
+	fmt.Fprintf(out, "%s\n%s\n", tool.Name, tool.Description)
+	if tool.Origin == store.OriginArch {
+		fmt.Fprintln(out, "Repositorio: repos oficiales de Arch (no es un paquete de BlackArch).")
+	}
+	fmt.Fprintln(out)
 	fmt.Fprint(out, "¿Instalar vía pacman? [y/N]: ")
 
 	reader := bufio.NewReader(cmd.InOrStdin())

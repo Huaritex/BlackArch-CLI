@@ -99,7 +99,7 @@ func (db *DB) matchTools(ctx context.Context, raw string, category string) ([]To
 	}
 
 	sqlQuery := `
-		SELECT tools.name, tools.version, tools.description, tools.category, tools.homepage
+		SELECT tools.name, tools.version, tools.description, tools.category, tools.homepage, tools.origin
 		FROM tools_fts
 		JOIN tools ON tools.id = tools_fts.rowid
 		WHERE tools_fts MATCH ?
@@ -124,7 +124,7 @@ func (db *DB) matchTools(ctx context.Context, raw string, category string) ([]To
 	var tools []Tool
 	for rows.Next() {
 		var t Tool
-		if err := rows.Scan(&t.Name, &t.Version, &t.Description, &t.Category, &t.Homepage); err != nil {
+		if err := rows.Scan(&t.Name, &t.Version, &t.Description, &t.Category, &t.Homepage, &t.Origin); err != nil {
 			return nil, fmt.Errorf("store: leer resultado de búsqueda: %w", err)
 		}
 		tools = append(tools, t)

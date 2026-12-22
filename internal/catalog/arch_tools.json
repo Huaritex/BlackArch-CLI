@@ -1,0 +1,404 @@
+[
+ {
+  "name": "aircrack-ng",
+  "category": "blackarch-wireless",
+  "description": "Key cracker for the 802.11 WEP and WPA-PSK protocols",
+  "homepage": "https://www.aircrack-ng.org"
+ },
+ {
+  "name": "arp-scan",
+  "category": "blackarch-scanner",
+  "description": "A tool that uses ARP to discover and fingerprint IP hosts on the local network",
+  "homepage": "https://github.com/royhills/arp-scan"
+ },
+ {
+  "name": "bettercap",
+  "category": "blackarch-sniffer",
+  "description": "Swiss army knife for network attacks and monitoring",
+  "homepage": "https://github.com/bettercap/bettercap"
+ },
+ {
+  "name": "binwalk",
+  "category": "blackarch-forensic",
+  "description": "Tool for searching a given binary image for embedded files",
+  "homepage": "https://github.com/ReFirmLabs/binwalk"
+ },
+ {
+  "name": "checksec",
+  "category": "blackarch-binary",
+  "description": "Tool designed to test which standard Linux OS and PaX security features are being used",
+  "homepage": "https://slimm609.github.io/checksec/"
+ },
+ {
+  "name": "clamav",
+  "category": "blackarch-defensive",
+  "description": "Anti-virus toolkit for Unix",
+  "homepage": "https://www.clamav.net/"
+ },
+ {
+  "name": "ddrescue",
+  "category": "blackarch-forensic",
+  "description": "GNU data recovery tool",
+  "homepage": "https://www.gnu.org/software/ddrescue/ddrescue.html"
+ },
+ {
+  "name": "dsniff",
+  "category": "blackarch-sniffer",
+  "description": "Collection of tools for network auditing and penetration testing",
+  "homepage": "https://www.monkey.org/~dugsong/dsniff/"
+ },
+ {
+  "name": "ettercap",
+  "category": "blackarch-sniffer",
+  "description": "Network sniffer/interceptor/logger for ethernet LANs - console",
+  "homepage": "https://www.ettercap-project.org/"
+ },
+ {
+  "name": "exploitdb",
+  "category": "blackarch-exploitation",
+  "description": "Offensive Security’s Exploit Database Archive",
+  "homepage": "https://www.exploit-db.com/"
+ },
+ {
+  "name": "fail2ban",
+  "category": "blackarch-defensive",
+  "description": "Bans IPs after too many failed authentication attempts",
+  "homepage": "https://www.fail2ban.org/"
+ },
+ {
+  "name": "foremost",
+  "category": "blackarch-forensic",
+  "description": "A console program to recover files based on their headers, footers, and internal data structures",
+  "homepage": "http://foremost.sourceforge.net/"
+ },
+ {
+  "name": "gdb",
+  "category": "blackarch-debugger",
+  "description": "The GNU Debugger",
+  "homepage": "https://www.gnu.org/software/gdb/"
+ },
+ {
+  "name": "ghidra",
+  "category": "blackarch-reversing",
+  "description": "Software reverse engineering framework",
+  "homepage": "https://ghidra-sre.org/"
+ },
+ {
+  "name": "gobuster",
+  "category": "blackarch-webapp",
+  "description": "Directory/File, DNS and VHost busting tool written in Go",
+  "homepage": "https://github.com/OJ/gobuster"
+ },
+ {
+  "name": "hashcat",
+  "category": "blackarch-cracker",
+  "description": "Multithreaded advanced password recovery utility",
+  "homepage": "https://hashcat.net/hashcat"
+ },
+ {
+  "name": "hashcat-utils",
+  "category": "blackarch-cracker",
+  "description": "Set of small utilities that are useful in advanced password cracking",
+  "homepage": "https://github.com/hashcat/hashcat-utils"
+ },
+ {
+  "name": "hcxdumptool",
+  "category": "blackarch-wireless",
+  "description": "Small tool to capture packets from wlan devices",
+  "homepage": "https://github.com/ZerBea/hcxdumptool"
+ },
+ {
+  "name": "hcxtools",
+  "category": "blackarch-wireless",
+  "description": "Portable solution for capturing wlan traffic and conversion to hashcat and John the Ripper formats",
+  "homepage": "https://github.com/ZerBea/hcxtools"
+ },
+ {
+  "name": "hping",
+  "category": "blackarch-dos",
+  "description": "A command-line oriented TCP/IP packet assembler/analyzer.",
+  "homepage": "https://github.com/antirez/hping"
+ },
+ {
+  "name": "hydra",
+  "category": "blackarch-cracker",
+  "description": "Very fast network logon cracker which support many different services",
+  "homepage": "https://github.com/vanhauser-thc/thc-hydra"
+ },
+ {
+  "name": "impacket",
+  "category": "blackarch-exploitation",
+  "description": "Collection of classes for working with network protocols",
+  "homepage": "https://github.com/CoreSecurity/impacket"
+ },
+ {
+  "name": "jadx",
+  "category": "blackarch-decompiler",
+  "description": "Command line and GUI tools to produce Java source code from Android Dex and APK files",
+  "homepage": "https://github.com/skylot/jadx"
+ },
+ {
+  "name": "john",
+  "category": "blackarch-cracker",
+  "description": "John the Ripper password cracker",
+  "homepage": "https://www.openwall.com/john"
+ },
+ {
+  "name": "kismet",
+  "category": "blackarch-wireless",
+  "description": "802.11 layer2 wireless network detector, sniffer, and intrusion detection system",
+  "homepage": "https://www.kismetwireless.net/"
+ },
+ {
+  "name": "ltrace",
+  "category": "blackarch-debugger",
+  "description": "Tracks runtime library calls in dynamically linked programs",
+  "homepage": "https://www.ltrace.org/"
+ },
+ {
+  "name": "lynis",
+  "category": "blackarch-defensive",
+  "description": "Security and system auditing tool to harden Unix/Linux systems",
+  "homepage": "https://cisofy.com/lynis/"
+ },
+ {
+  "name": "macchanger",
+  "category": "blackarch-spoof",
+  "description": "A small utility to change your NIC's MAC address",
+  "homepage": "https://www.gnu.org/software/macchanger"
+ },
+ {
+  "name": "masscan",
+  "category": "blackarch-scanner",
+  "description": "TCP port scanner, spews SYN packets asynchronously, scanning entire Internet in under 5 minutes",
+  "homepage": "https://github.com/robertdavidgraham/masscan"
+ },
+ {
+  "name": "mdk4",
+  "category": "blackarch-wireless",
+  "description": "A tool to exploit common IEEE 802.11 protocol weaknesses",
+  "homepage": "https://github.com/aircrack-ng/mdk4"
+ },
+ {
+  "name": "medusa",
+  "category": "blackarch-cracker",
+  "description": "Speedy, massively parallel and modular login brute-forcer for network",
+  "homepage": "http://www.foofus.net/jmk/medusa/medusa.html"
+ },
+ {
+  "name": "metasploit",
+  "category": "blackarch-exploitation",
+  "description": "Advanced open-source platform for developing, testing, and using exploit code",
+  "homepage": "https://www.metasploit.com/"
+ },
+ {
+  "name": "mitmproxy",
+  "category": "blackarch-proxy",
+  "description": "SSL-capable man-in-the-middle HTTP proxy",
+  "homepage": "https://mitmproxy.org"
+ },
+ {
+  "name": "nbtscan",
+  "category": "blackarch-scanner",
+  "description": "Scan networks searching for NetBIOS information",
+  "homepage": "https://github.com/resurrecting-open-source-projects/nbtscan"
+ },
+ {
+  "name": "ncrack",
+  "category": "blackarch-cracker",
+  "description": "High-speed network authentication cracking tool",
+  "homepage": "https://nmap.org/ncrack/"
+ },
+ {
+  "name": "ngrep",
+  "category": "blackarch-sniffer",
+  "description": "A grep-like utility that allows you to search for network packets on an interface.",
+  "homepage": "https://github.com/jpr5/ngrep/"
+ },
+ {
+  "name": "nikto",
+  "category": "blackarch-scanner",
+  "description": "A web server scanner which performs comprehensive tests against web servers for multiple items",
+  "homepage": "https://github.com/sullo/nikto"
+ },
+ {
+  "name": "nmap",
+  "category": "blackarch-scanner",
+  "description": "Utility for network discovery and security auditing",
+  "homepage": "https://nmap.org/"
+ },
+ {
+  "name": "openbsd-netcat",
+  "category": "blackarch-networking",
+  "description": "TCP/IP swiss army knife. OpenBSD variant.",
+  "homepage": "https://salsa.debian.org/debian/netcat-openbsd"
+ },
+ {
+  "name": "osquery",
+  "category": "blackarch-defensive",
+  "description": "SQL powered operating system instrumentation, monitoring, and analytics",
+  "homepage": "https://osquery.io"
+ },
+ {
+  "name": "perl-image-exiftool",
+  "category": "blackarch-forensic",
+  "description": "Read and write EXIF information",
+  "homepage": "https://exiftool.org/"
+ },
+ {
+  "name": "proxychains-ng",
+  "category": "blackarch-proxy",
+  "description": "A hook preloader that allows to redirect TCP traffic of existing dynamically linked programs through one or more SOCKS or HTTP proxies",
+  "homepage": "https://github.com/rofl0r/proxychains-ng"
+ },
+ {
+  "name": "radamsa",
+  "category": "blackarch-fuzzer",
+  "description": "General purpose mutation based fuzzer",
+  "homepage": "https://gitlab.com/akihe/radamsa"
+ },
+ {
+  "name": "radare2",
+  "category": "blackarch-reversing",
+  "description": "Open-source tools to disasm, debug, analyze and manipulate binary files",
+  "homepage": "https://radare.org"
+ },
+ {
+  "name": "reaver",
+  "category": "blackarch-wireless",
+  "description": "Brute force attack against Wifi Protected Setup",
+  "homepage": "https://github.com/t6x/reaver-wps-fork-t6x"
+ },
+ {
+  "name": "rizin",
+  "category": "blackarch-reversing",
+  "description": "Open-source tools to disasm, debug, analyze and manipulate binary files",
+  "homepage": "https://rizin.re"
+ },
+ {
+  "name": "rkhunter",
+  "category": "blackarch-defensive",
+  "description": "Checks machines for the presence of rootkits and other unwanted tools.",
+  "homepage": "http://rkhunter.sourceforge.net/"
+ },
+ {
+  "name": "rustscan",
+  "category": "blackarch-scanner",
+  "description": "A modern port scanner",
+  "homepage": "https://github.com/rustscan/RustScan"
+ },
+ {
+  "name": "sleuthkit",
+  "category": "blackarch-forensic",
+  "description": "File system and media management forensic analysis tools",
+  "homepage": "https://www.sleuthkit.org/sleuthkit"
+ },
+ {
+  "name": "smbclient",
+  "category": "blackarch-networking",
+  "description": "Tools to access a server's filespace and printers via SMB",
+  "homepage": "https://www.samba.org"
+ },
+ {
+  "name": "socat",
+  "category": "blackarch-networking",
+  "description": "Multipurpose relay",
+  "homepage": "http://www.dest-unreach.org/socat/"
+ },
+ {
+  "name": "sqlmap",
+  "category": "blackarch-webapp",
+  "description": "Automatic SQL injection and database takeover tool",
+  "homepage": "https://sqlmap.org"
+ },
+ {
+  "name": "sshuttle",
+  "category": "blackarch-tunnel",
+  "description": "Transparent proxy server that forwards all TCP packets over ssh",
+  "homepage": "https://github.com/sshuttle/sshuttle"
+ },
+ {
+  "name": "sslscan",
+  "category": "blackarch-scanner",
+  "description": "Fast tool to scan SSL services such as HTTPS to determine supported ciphers",
+  "homepage": "https://github.com/rbsec/sslscan"
+ },
+ {
+  "name": "strace",
+  "category": "blackarch-debugger",
+  "description": "A diagnostic, debugging and instructional userspace tracer",
+  "homepage": "https://strace.io/"
+ },
+ {
+  "name": "tcpdump",
+  "category": "blackarch-sniffer",
+  "description": "Powerful command-line packet analyzer",
+  "homepage": "https://www.tcpdump.org/"
+ },
+ {
+  "name": "termshark",
+  "category": "blackarch-sniffer",
+  "description": "Terminal UI for tshark, inspired by Wireshark",
+  "homepage": "https://github.com/gcla/termshark"
+ },
+ {
+  "name": "testdisk",
+  "category": "blackarch-forensic",
+  "description": "Checks and undeletes partitions + PhotoRec, signature based recovery tool",
+  "homepage": "https://www.cgsecurity.org/index.html?testdisk.html"
+ },
+ {
+  "name": "testssl.sh",
+  "category": "blackarch-scanner",
+  "description": "Testing TLS/SSL encryption",
+  "homepage": "https://github.com/testssl/testssl.sh"
+ },
+ {
+  "name": "volatility3",
+  "category": "blackarch-forensic",
+  "description": "Advanced memory forensics framework",
+  "homepage": "https://github.com/volatilityfoundation/volatility3"
+ },
+ {
+  "name": "whois",
+  "category": "blackarch-recon",
+  "description": "Intelligent WHOIS client",
+  "homepage": "https://github.com/rfc1036/whois"
+ },
+ {
+  "name": "wifite",
+  "category": "blackarch-wireless",
+  "description": "Tool to attack multiple WEP and WPA encrypted networks at the same time",
+  "homepage": "https://github.com/kimocoder/wifite2"
+ },
+ {
+  "name": "wireshark-cli",
+  "category": "blackarch-sniffer",
+  "description": "Network traffic and protocol analyzer/sniffer - CLI tools and data files",
+  "homepage": "https://www.wireshark.org/"
+ },
+ {
+  "name": "wpscan",
+  "category": "blackarch-webapp",
+  "description": "Black box WordPress vulnerability scanner",
+  "homepage": "https://wpscan.org"
+ },
+ {
+  "name": "yara",
+  "category": "blackarch-malware",
+  "description": "Tool aimed at helping malware researchers to identify and classify malware samples",
+  "homepage": "https://github.com/VirusTotal/yara"
+ },
+ {
+  "name": "zaproxy",
+  "category": "blackarch-webapp",
+  "description": "Integrated penetration testing tool for finding vulnerabilities in web applications",
+  "homepage": "https://www.zaproxy.org/"
+ },
+ {
+  "name": "zmap",
+  "category": "blackarch-scanner",
+  "description": "Fast network scanner designed for Internet-wide network surveys",
+  "homepage": "https://zmap.io/"
+ }
+]

@@ -30,7 +30,8 @@ CREATE TABLE IF NOT EXISTS tools (
 	description TEXT NOT NULL,
 	category    TEXT NOT NULL,
 	homepage    TEXT NOT NULL,
-	updated_at  TIMESTAMP NOT NULL
+	updated_at  TIMESTAMP NOT NULL,
+	origin      TEXT NOT NULL DEFAULT 'blackarch'
 );
 
 CREATE TABLE IF NOT EXISTS categories (
@@ -99,7 +100,16 @@ type Tool struct {
 	Description string `json:"description"`
 	Category    string `json:"category"`
 	Homepage    string `json:"homepage"`
+	// Origin indica de qué repositorio sale el paquete: "blackarch" (el
+	// catálogo oficial) o "arch" (lista curada embebida de los repos de Arch).
+	Origin string `json:"origin"`
 }
+
+// Orígenes válidos de una herramienta.
+const (
+	OriginBlackArch = "blackarch"
+	OriginArch      = "arch"
+)
 
 // DB envuelve la conexión SQLite y expone las operaciones de persistencia
 // del catálogo.
@@ -219,7 +229,52 @@ func (db *DB) migrate(ctx context.Context) error {
 	if err := db.ensureDocsCacheSourceType(ctx); err != nil {
 		return fmt.Errorf("store: migrar docs_cache.source_type: %w", err)
 	}
+	if err := db.ensureToolsOrigin(ctx); err != nil {
+		return fmt.Errorf("store: migrar tools.origin: %w", err)
+	}
 	return nil
+}
+
+func originOrDefault(origin string) string {
+	if origin == "" {
+		return OriginBlackArch
+	}
+	return origin
+}
+
+// ensureToolsOrigin agrega tools.origin a bases anteriores; sus filas son
+// todas del catálogo de BlackArch.
+func (db *DB) ensureToolsOrigin(ctx context.Context) error {
+	rows, err := db.conn.QueryContext(ctx, `PRAGMA table_info(tools)`)
+	if err != nil {
+		return err
+	}
+	has := false
+	for rows.Next() {
+		var (
+			cid     int
+			name    string
+			colType string
+			notNull int
+			def     sql.NullString
+			pk      int
+		)
+		if err := rows.Scan(&cid, &name, &colType, &notNull, &def, &pk); err != nil {
+			rows.Close()
+			return err
+		}
+		if name == "origin" {
+			has = true
+		}
+	}
+	if err := rows.Close(); err != nil {
+		return err
+	}
+	if err := rows.Err(); err != nil || has {
+		return err
+	}
+	_, err = db.conn.ExecContext(ctx, `ALTER TABLE tools ADD COLUMN origin TEXT NOT NULL DEFAULT 'blackarch'`)
+	return err
 }
 
 // ensureDocsCacheSourceType agrega la columna source_type a docs_cache si la
@@ -441,13 +496,14 @@ func refreshCategories(ctx context.Context, tx execer) error {
 
 func upsertTools(ctx context.Context, tx execer, tools []Tool) error {
 	stmt, err := tx.PrepareContext(ctx, `
-		INSERT INTO tools (name, version, description, category, homepage, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?)
+		INSERT INTO tools (name, version, description, category, homepage, updated_at, origin)
+		VALUES (?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(name) DO UPDATE SET
 			version     = excluded.version,
 			description = excluded.description,
 			category    = excluded.category,
 			homepage    = excluded.homepage,
+			origin      = excluded.origin,
 			updated_at  = excluded.updated_at
 	`)
 	if err != nil {
@@ -457,7 +513,7 @@ func upsertTools(ctx context.Context, tx execer, tools []Tool) error {
 
 	now := time.Now().UTC()
 	for _, t := range tools {
-		if _, err := stmt.ExecContext(ctx, t.Name, t.Version, t.Description, t.Category, t.Homepage, now); err != nil {
+		if _, err := stmt.ExecContext(ctx, t.Name, t.Version, t.Description, t.Category, t.Homepage, now, originOrDefault(t.Origin)); err != nil {
 			return fmt.Errorf("store: upsert tool %q: %w", t.Name, err)
 		}
 	}
@@ -491,7 +547,7 @@ func (db *DB) SearchAny(ctx context.Context, terms []string, category string, li
 	}
 
 	sqlQuery := `
-		SELECT tools.name, tools.version, tools.description, tools.category, tools.homepage
+		SELECT tools.name, tools.version, tools.description, tools.category, tools.homepage, tools.origin
 		FROM tools_fts
 		JOIN tools ON tools.id = tools_fts.rowid
 		WHERE tools_fts MATCH ?
@@ -514,7 +570,7 @@ func (db *DB) SearchAny(ctx context.Context, terms []string, category string, li
 	var tools []Tool
 	for rows.Next() {
 		var t Tool
-		if err := rows.Scan(&t.Name, &t.Version, &t.Description, &t.Category, &t.Homepage); err != nil {
+		if err := rows.Scan(&t.Name, &t.Version, &t.Description, &t.Category, &t.Homepage, &t.Origin); err != nil {
 			return nil, fmt.Errorf("store: leer resultado de búsqueda (any): %w", err)
 		}
 		tools = append(tools, t)
@@ -577,9 +633,9 @@ func (db *DB) ListCategories(ctx context.Context) ([]Category, error) {
 func (db *DB) GetTool(ctx context.Context, name string) (Tool, error) {
 	var t Tool
 	err := db.conn.QueryRowContext(ctx, `
-		SELECT name, version, description, category, homepage
+		SELECT name, version, description, category, homepage, origin
 		FROM tools WHERE name = ?
-	`, name).Scan(&t.Name, &t.Version, &t.Description, &t.Category, &t.Homepage)
+	`, name).Scan(&t.Name, &t.Version, &t.Description, &t.Category, &t.Homepage, &t.Origin)
 
 	if errors.Is(err, sql.ErrNoRows) {
 		return Tool{}, fmt.Errorf("store: %q: %w", name, ErrToolNotFound)
@@ -597,7 +653,7 @@ func (db *DB) GetTool(ctx context.Context, name string) (Tool, error) {
 // búsqueda cargado.
 func (db *DB) ListToolsByCategory(ctx context.Context, category string) ([]Tool, error) {
 	rows, err := db.conn.QueryContext(ctx, `
-		SELECT name, version, description, category, homepage
+		SELECT name, version, description, category, homepage, origin
 		FROM tools WHERE category = ? ORDER BY name ASC
 	`, category)
 	if err != nil {
@@ -608,7 +664,7 @@ func (db *DB) ListToolsByCategory(ctx context.Context, category string) ([]Tool,
 	var tools []Tool
 	for rows.Next() {
 		var t Tool
-		if err := rows.Scan(&t.Name, &t.Version, &t.Description, &t.Category, &t.Homepage); err != nil {
+		if err := rows.Scan(&t.Name, &t.Version, &t.Description, &t.Category, &t.Homepage, &t.Origin); err != nil {
 			return nil, fmt.Errorf("store: leer tool de categoría %q: %w", category, err)
 		}
 		tools = append(tools, t)
@@ -670,7 +726,7 @@ func (db *DB) ListFavorites(ctx context.Context) ([]string, error) {
 // marcadas como favoritas, ordenadas alfabéticamente.
 func (db *DB) ListFavoriteTools(ctx context.Context) ([]Tool, error) {
 	rows, err := db.conn.QueryContext(ctx, `
-		SELECT tools.name, tools.version, tools.description, tools.category, tools.homepage
+		SELECT tools.name, tools.version, tools.description, tools.category, tools.homepage, tools.origin
 		FROM favorites
 		JOIN tools ON tools.name = favorites.tool_name
 		ORDER BY tools.name ASC
@@ -683,7 +739,7 @@ func (db *DB) ListFavoriteTools(ctx context.Context) ([]Tool, error) {
 	var tools []Tool
 	for rows.Next() {
 		var t Tool
-		if err := rows.Scan(&t.Name, &t.Version, &t.Description, &t.Category, &t.Homepage); err != nil {
+		if err := rows.Scan(&t.Name, &t.Version, &t.Description, &t.Category, &t.Homepage, &t.Origin); err != nil {
 			return nil, fmt.Errorf("store: leer herramienta favorita: %w", err)
 		}
 		tools = append(tools, t)
@@ -865,7 +921,7 @@ func (db *DB) SaveCachedTranslation(ctx context.Context, entry CachedTranslation
 
 // ListTools returns the local catalog without using a text search expression.
 func (db *DB) ListTools(ctx context.Context) ([]Tool, error) {
-	rows, err := db.conn.QueryContext(ctx, `SELECT name, version, description, category, homepage FROM tools ORDER BY name`)
+	rows, err := db.conn.QueryContext(ctx, `SELECT name, version, description, category, homepage, origin FROM tools ORDER BY name`)
 	if err != nil {
 		return nil, fmt.Errorf("store: listar herramientas: %w", err)
 	}
@@ -873,7 +929,7 @@ func (db *DB) ListTools(ctx context.Context) ([]Tool, error) {
 	tools := []Tool{}
 	for rows.Next() {
 		var t Tool
-		if err := rows.Scan(&t.Name, &t.Version, &t.Description, &t.Category, &t.Homepage); err != nil {
+		if err := rows.Scan(&t.Name, &t.Version, &t.Description, &t.Category, &t.Homepage, &t.Origin); err != nil {
 			return nil, err
 		}
 		tools = append(tools, t)

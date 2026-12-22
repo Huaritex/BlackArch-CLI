@@ -63,8 +63,9 @@ var _ StatsSource = BlackArchSource{}
 
 // Sync descarga el catálogo remoto de BlackArch, lo parsea y persiste el
 // resultado en db mediante un reemplazo transaccional (todo o nada).
+// Al catálogo oficial se suma la lista fija de herramientas de los repos de Arch.
 func Sync(ctx context.Context, db *store.DB) (SyncResult, error) {
-	return syncFrom(ctx, db, sourceURL)
+	return SyncWithSource(ctx, db, WithArch(BlackArchSource{URL: sourceURL}))
 }
 
 func syncFrom(ctx context.Context, db *store.DB, url string) (SyncResult, error) {
@@ -153,6 +154,7 @@ func SyncWithSource(ctx context.Context, db *store.DB, source CatalogSource) (Sy
 			Description: t.Description,
 			Category:    t.Category,
 			Homepage:    t.Homepage,
+			Origin:      t.Origin,
 		})
 	}
 

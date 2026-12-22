@@ -48,3 +48,14 @@ Registro de lo que cada fase dejó fuera. Se revisa al final del plan.
 - [ ] `theme` usa `LookupEnv("NO_COLOR")` (presente aunque esté vacío); `render` sigue la especificación (no vacío). Unificar.
 - [ ] Modelo por defecto fijado a `google/gemini-3.5-flash`: se retirará algún día; considerar el alias `~google/gemini-flash-latest` o un chequeo en `doctor`.
 - [ ] TUI a 80x24 con problemas de layout (informe original): sin revisar aún.
+
+## F3 — catálogo con repos de Arch
+- [ ] La lista (`internal/catalog/arch_tools.json`, 67 paquetes) es fija: se verificó contra la API de paquetes de Arch el 2026-12-21; hay que revisarla de vez en cuando. Herramientas conocidas que no están en core/extra y quedaron fuera: nuclei, ffuf, feroxbuster, wfuzz, dirb, whatweb, amass, subfinder, theharvester, dnsrecon, netexec, responder, sherlock, suricata, steghide (verificar si algunas existen en `blackarch` o AUR).
+- [ ] Sin test automático que compruebe que cada entrada sigue existiendo en el repo (requiere red; valorar un job de CI semanal).
+- [ ] Las descripciones de Arch están en inglés (como las de BlackArch).
+- [ ] `search`/`list` no muestran la columna `origin` en la tabla (sí `show`, la TUI y `--json`); falta un filtro `--origin`.
+- [ ] El catálogo inicial offline (`Starter()`) no incluye herramientas de Arch.
+- [ ] `install`: sigue siendo `pacman -S` (resuelve cualquier repo configurado); si el usuario no tiene BlackArch en `pacman.conf`, las del catálogo BlackArch fallan con el error de pacman, sin mensaje guiado.
+- [ ] Playbooks/recetas que citan nmap, hashcat, etc. ahora resuelven contra el catálogo: revisar que todos los pasos referencien herramientas existentes.
+- [ ] `show` de herramientas de Arch no busca la man page en el repo; usa el fallback existente.
+- [ ] Versión vacía en herramientas de Arch (se muestra "la que indique pacman"); `compare` imprime vacío en la columna de versión del catálogo.

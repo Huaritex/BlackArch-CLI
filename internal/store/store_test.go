@@ -2,6 +2,8 @@ package store
 
 import (
 	"context"
+	"database/sql"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -258,5 +260,28 @@ func TestMigrateIsIdempotentForSourceType(t *testing.T) {
 
 	if err := db.migrate(ctx); err != nil {
 		t.Fatalf("migrate() debería ser idempotente, error: %v", err)
+	}
+}
+
+func TestMigrateAddsToolsOriginToOldDatabase(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "old.db")
+	raw, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = raw.Exec(`CREATE TABLE tools (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE, version TEXT NOT NULL, description TEXT NOT NULL, category TEXT NOT NULL, homepage TEXT NOT NULL, updated_at TIMESTAMP NOT NULL);
+INSERT INTO tools (name, version, description, category, homepage, updated_at) VALUES ('viejo','1','d','c','h','2026-01-01T00:00:00Z');`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw.Close()
+	db, err := Open(context.Background(), path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	got, err := db.GetTool(context.Background(), "viejo")
+	if err != nil || got.Origin != OriginBlackArch {
+		t.Fatalf("got=%+v err=%v", got, err)
 	}
 }

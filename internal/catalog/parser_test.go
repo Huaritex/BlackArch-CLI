@@ -80,11 +80,11 @@ func TestParseLineTable(t *testing.T) {
 		want    Tool
 		wantErr bool
 	}{
-		{"cinco campos", "a|1|desc|cat|http://h", Tool{"a", "1", "desc", "cat", "http://h"}, false},
-		{"pipe en descripcion", "proxybroker2|2.0|Find|check proxies|network|https://x", Tool{"proxybroker2", "2.0", "Find|check proxies", "network", "https://x"}, false},
-		{"varios pipes", "t|1|a|b|c|d|cat|hp", Tool{"t", "1", "a|b|c|d", "cat", "hp"}, false},
-		{"descripcion vacia con 6 campos", "t|1||x|cat|hp", Tool{"t", "1", "|x", "cat", "hp"}, false},
-		{"sin categoria", "t|1|d||hp", Tool{"t", "1", "d", "", "hp"}, false},
+		{"cinco campos", "a|1|desc|cat|http://h", Tool{"a", "1", "desc", "cat", "http://h", ""}, false},
+		{"pipe en descripcion", "proxybroker2|2.0|Find|check proxies|network|https://x", Tool{"proxybroker2", "2.0", "Find|check proxies", "network", "https://x", ""}, false},
+		{"varios pipes", "t|1|a|b|c|d|cat|hp", Tool{"t", "1", "a|b|c|d", "cat", "hp", ""}, false},
+		{"descripcion vacia con 6 campos", "t|1||x|cat|hp", Tool{"t", "1", "|x", "cat", "hp", ""}, false},
+		{"sin categoria", "t|1|d||hp", Tool{"t", "1", "d", "", "hp", ""}, false},
 		{"cuatro campos", "t|1|d|cat", Tool{}, true},
 		{"nombre vacio", "|1|d|cat|hp", Tool{}, true},
 	}

@@ -8,4 +8,6 @@ type Tool struct {
 	Description string
 	Category    string
 	Homepage    string
+	// Origin es "blackarch" o "arch"; vacío equivale a "blackarch".
+	Origin string
 }
