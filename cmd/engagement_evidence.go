@@ -88,7 +88,11 @@ func newEngagementEvidenceCommands() []*cobra.Command {
 			}
 			opts := evidencebundle.Options{}
 			opts.RequireSignature, _ = cmd.Flags().GetBool("require-signature")
-			if pubPath, _ := cmd.Flags().GetString("pubkey"); pubPath != "" {
+			pubPath, _ := cmd.Flags().GetString("pubkey")
+			if cmd.Flags().Changed("pubkey") && pubPath == "" {
+				return fmt.Errorf("--pubkey requiere la ruta de la clave pública esperada")
+			}
+			if pubPath != "" {
 				pub, err := signing.LoadPublic(pubPath)
 				if err != nil {
 					return err

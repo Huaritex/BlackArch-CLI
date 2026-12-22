@@ -65,6 +65,13 @@ func init() {
 		}
 		head, _ := cmd.Flags().GetString("expect-head")
 		entries, _ := cmd.Flags().GetInt("expect-entries")
+		// Un ancla pedida pero vacía (variable sin definir) no puede omitirse en silencio.
+		if cmd.Flags().Changed("expect-head") && head == "" {
+			return fmt.Errorf("--expect-head no puede estar vacío")
+		}
+		if cmd.Flags().Changed("expect-entries") && entries <= 0 {
+			return fmt.Errorf("--expect-entries debe ser mayor que 0")
+		}
 		report, err := auditlog.Verify(filepath.Join(e.Dir, "audit.jsonl"), auditlog.Options{ExpectHead: head, ExpectEntries: entries})
 		if err != nil {
 			return fmt.Errorf("auditoría NO íntegra: %w", err)

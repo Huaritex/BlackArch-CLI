@@ -316,3 +316,36 @@ func TestEvidenceVerifyRejectsEmptyAuditFlag(t *testing.T) {
 		}
 	}
 }
+
+func TestVerifyFlagsRejectEmptyValues(t *testing.T) {
+	for _, sub := range newEngagementEvidenceCommands() {
+		if strings.HasPrefix(sub.Use, "verify") {
+			if _, err := runSub(t, sub, "no-importa.zip", "--pubkey", ""); err == nil || !strings.Contains(err.Error(), "--pubkey") {
+				t.Fatalf("--pubkey vacío debe fallar: %v", err)
+			}
+		}
+	}
+	e, _ := findingsFixture(t)
+	for _, args := range [][]string{{"--expect-head", ""}, {"--expect-entries", "0"}} {
+		verify, _, err := rootCmd.Find([]string{"engagement", "audit", "verify"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		name := strings.TrimPrefix(args[0], "--")
+		// El comando es el global del árbol: hay que devolver el flag a su estado.
+		reset := func() {
+			f := verify.Flags().Lookup(name)
+			_ = f.Value.Set(f.DefValue)
+			f.Changed = false
+		}
+		t.Cleanup(reset)
+		if err := verify.Flags().Set(name, args[1]); err != nil {
+			t.Fatal(err)
+		}
+		verify.SetContext(context.Background())
+		if err := verify.RunE(verify, []string{e.Dir}); err == nil || !strings.Contains(err.Error(), args[0]) {
+			t.Fatalf("%s=%q debe fallar: %v", args[0], args[1], err)
+		}
+		reset()
+	}
+}

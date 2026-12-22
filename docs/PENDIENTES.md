@@ -112,4 +112,5 @@ Registro de lo que cada fase dejó fuera. Se revisa al final del plan.
 - [ ] Sin tests de mutación ni de propiedades fuera del fuzz.
 
 ## Proceso
-- [ ] El commit `192eede` (ya publicado) salió con `huaritex@example.com` porque `.git/config` de este repo tiene ese correo. Decidir: corregir `git config user.email` y/o reescribir ese commit (requiere force-push).
+- [ ] Los commits `192eede` y `f6f76f2` (ya publicados) salieron con `huaritex@example.com` porque `.git/config` de este repo tiene ese correo; `f6f76f2` además con el nombre de autor deformado (zsh no separa `env $VAR` en palabras). Decidir: corregir `git config user.email` y/o reescribirlos (requiere force-push).
+- [ ] `run --ports ""` y `export --sign --key ""` tratan el valor vacío como ausente (escaneo por defecto / clave por defecto); valorar rechazarlos.
