@@ -62,3 +62,22 @@ func TestAuthorizationWindow(t *testing.T) {
 		}
 	}
 }
+
+// Un objetivo más ancho que un rango especial tampoco puede abarcarlo.
+func TestTargetOverlappingSpecialRangeIsRejected(t *testing.T) {
+	wide := Scope{Version: 1, Targets: []string{"0.0.0.0/0", "::/0"}, AllowLargeScope: true}
+	for _, target := range []string{"0.0.0.0/0", "224.0.0.0/3", "169.0.0.0/8", "::/0", "fe00::/8"} {
+		if err := wide.Allows(target); err == nil {
+			t.Errorf("%s: abarca un rango especial y se aceptó", target)
+		}
+	}
+	for _, target := range []string{"192.0.2.0/24", "2001:db8::/112"} {
+		if err := wide.Allows(target); err != nil {
+			t.Errorf("%s: %v", target, err)
+		}
+	}
+	wide.AllowSpecialRanges = true
+	if err := wide.Allows("224.0.0.0/3"); err != nil {
+		t.Errorf("con permiso explícito: %v", err)
+	}
+}

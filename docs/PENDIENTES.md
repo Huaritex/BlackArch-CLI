@@ -91,7 +91,7 @@ Registro de lo que cada fase dejó fuera. Se revisa al final del plan.
 - [ ] No hay mapeo a MITRE ATT&CK ni a CVE: se descartó para no inventar datos; requiere una fuente curada y versionada.
 - [ ] No hay ingesta de logs de defensa (auth.log, Zeek, Suricata): fuera del alcance de una CLI de catálogo/engagement; valorar como proyecto aparte.
 - [ ] `audit show` carga el registro en memoria con tope de 64 MiB (error si lo supera); sin modo streaming.
-- [ ] `audit.jsonl` como FIFO/symlink: `Verify`/`Read` no comprueban que sea archivo regular (solo `Open` lo hace); preexistente.
+- [x] `audit.jsonl` como FIFO/symlink: `Verify`/`Read` exigen archivo regular.
 - [ ] Una regla de puertos sin protocolo (`22`) también permite sctp/ip.
 - [ ] `--audit` en `verify` exige el directorio del engagement; no compara contra un `head` impreso en papel (eso sigue siendo `audit verify --expect-head`).
 - [ ] `findings check` solo ve lo importado: un puerto que ningún escaneo cubrió no es "limpio"; no hay aviso de cobertura (qué hosts/puertos se escanearon).
@@ -140,3 +140,4 @@ El plan se dio por perdido al definir F7 y F8, así que lo entregado no correspo
 - [x] F0.4: todas las actions fijadas por SHA (lo comprueba `workflows_test.go`).
 - [ ] `release.yml` sigue usando GoReleaser `~> v2` (versión no fijada) y no se ha probado desde el cambio: solo corre al publicar un tag.
 - [ ] Hitos: no se etiquetó `v0.2.0` ni posteriores; el criterio de `v0.2.0` (F1 y F2 cerradas) no se cumple.
+- [ ] F1.2, desviación del plan: `textsafe.Sanitize` elimina bidi y zero-width en silencio; el plan pedía dejarlos como escape visible (`\u202e`) para que el analista vea que había algo.

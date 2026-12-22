@@ -61,3 +61,30 @@ func TestPlanCountsAddressesAndWarnsOutsideWindow(t *testing.T) {
 		t.Fatalf("direcciones=%s aviso=%q", plan.Addresses, plan.WindowWarning)
 	}
 }
+
+// not_after corta un proceso que ya está en marcha.
+func TestWindowEndKillsRunningStep(t *testing.T) {
+	bin := t.TempDir()
+	// exec: sin él, el sleep hijo mantendría abierta la tubería de salida.
+	if err := os.WriteFile(filepath.Join(bin, "nmap"), []byte("#!/bin/sh\nexec /bin/sleep 5\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin)
+	end := time.Now().Add(400 * time.Millisecond)
+	dir := filepath.Join(t.TempDir(), "engagement")
+	if _, err := engagement.Create(dir, engagement.Scope{Version: 1, Targets: []string{"192.0.2.0/24"}, NotAfter: &end}, "lab"); err != nil {
+		t.Fatal(err)
+	}
+	started := time.Now()
+	_, err := (Runner{NoImport: true, AssumeYes: true}).Run(context.Background(), dir, "nmap-discovery", "192.0.2.10", strings.NewReader(""), io.Discard, io.Discard)
+	if err == nil || !strings.Contains(err.Error(), "ventana de autorización terminó") {
+		t.Fatalf("error = %v", err)
+	}
+	if elapsed := time.Since(started); elapsed > 3*time.Second {
+		t.Fatalf("el paso no se cortó: %s", elapsed)
+	}
+	recorded := events(t, dir)
+	if last := recorded[len(recorded)-1]; last.Status != "failed" {
+		t.Fatalf("último evento: %+v", last)
+	}
+}

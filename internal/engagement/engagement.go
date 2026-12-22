@@ -58,7 +58,7 @@ var specialRanges = []netip.Prefix{
 
 // specialRange devuelve el rango especial que contiene por completo a p. Se
 // usa contención y no solape: un alcance amplio aceptado aparte (0.0.0.0/0) no
-// cuenta como especial, pero sus direcciones especiales siguen sin admitirse.
+// cuenta como especial. Allows sí usa solape sobre el objetivo pedido.
 func specialRange(p netip.Prefix) (netip.Prefix, bool) {
 	for _, special := range specialRanges {
 		if special.Bits() <= p.Bits() && special.Contains(p.Addr()) {
@@ -165,8 +165,14 @@ func (s Scope) Allows(target string) error {
 	if err != nil {
 		return err
 	}
-	if err := s.checkSpecial(target, requested); err != nil {
-		return err
+	// El objetivo no puede ni rozar un rango especial: uno más ancho (p. ej.
+	// 224.0.0.0/3 bajo un alcance 0.0.0.0/0) también lo alcanzaría.
+	if !s.AllowSpecialRanges {
+		for _, special := range specialRanges {
+			if special.Overlaps(requested) {
+				return fmt.Errorf("objetivo %q abarca el rango especial %s (multicast, broadcast, link-local o 0.0.0.0/8); requiere un engagement creado con --allow-special-ranges", target, special)
+			}
+		}
 	}
 	allowed := false
 	for _, entry := range s.Targets {
