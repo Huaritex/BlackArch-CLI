@@ -69,3 +69,10 @@ Registro de lo que cada fase dejó fuera. Se revisa al final del plan.
 - [ ] Test de punta a punta por CLI de `keys init`/`export --sign`/`verify` (solo manual + tests de paquete).
 - [ ] Un ZIP con `manifest.sig` pero ya sin firmar reutilizable por un atacante en otro manifiesto idéntico: sin riesgo (se firma el contenido), pero la firma no liga el paquete a un engagement concreto; añadir engagement ID al manifiesto.
 - [ ] Error mío de proceso: `keys init` creó una clave real en `~/.config` durante una prueba mal aislada; la borré (nunca se usó). Para pruebas de CLI usar siempre `XDG_CONFIG_HOME` temporal verificado antes de ejecutar.
+
+## F5 — plantillas parametrizadas
+- [ ] Solo se parametrizan puertos. Faltan (no pedidos aún): temporización (`-T`), `--max-rate`/límite de paquetes por segundo para no saturar objetivos frágiles, UDP, y plantillas nuevas (p. ej. `nmap-udp-top`).
+- [ ] Sin tope de coste: `--ports 1-65535` con `-sV` puede tardar horas; no hay estimación ni `--max-rate` por defecto.
+- [ ] Los escaneos con `--ports` amplios no se distinguen en `findings` de los de puertos por defecto (no se guarda el conjunto de puertos con el artefacto).
+- [ ] `--ports` no admite el prefijo `T:`/`U:` de nmap ni nombres de servicio (decisión de gramática cerrada).
+- [ ] Cobertura por CLI de `run --ports` solo manual (dry-run) + tests de paquete.

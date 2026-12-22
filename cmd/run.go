@@ -18,18 +18,21 @@ func init() {
 		}
 		dir, _ := cmd.Flags().GetString("engagement")
 		target, _ := cmd.Flags().GetString("target")
+		var params runner.Params
+		params.Ports, _ = cmd.Flags().GetString("ports")
+		params.TopPorts, _ = cmd.Flags().GetInt("top-ports")
 		if dir == "" || target == "" {
 			return fmt.Errorf("--engagement y --target son obligatorios")
 		}
 		if dryRun {
-			return previewRun(cmd, dir, args[0], target)
+			return previewRun(cmd, dir, args[0], target, params)
 		}
 		noImport, _ := cmd.Flags().GetBool("no-import")
 		assumeYes, _ := cmd.Flags().GetBool("yes")
 		if !assumeYes && !stdinIsTerminal(cmd.InOrStdin()) {
 			return fmt.Errorf("stdin no es una terminal: las confirmaciones por tubería o redirección no se aceptan; use --yes para confirmar todos los pasos sin preguntar (queda registrado en la auditoría)")
 		}
-		result, err := (runner.Runner{NoImport: noImport, AssumeYes: assumeYes}).Run(cmd.Context(), dir, args[0], target, cmd.InOrStdin(), cmd.OutOrStdout(), cmd.ErrOrStderr())
+		result, err := (runner.Runner{NoImport: noImport, AssumeYes: assumeYes, Params: params}).Run(cmd.Context(), dir, args[0], target, cmd.InOrStdin(), cmd.OutOrStdout(), cmd.ErrOrStderr())
 		if err != nil {
 			return err
 		}
@@ -39,6 +42,8 @@ func init() {
 	command.Flags().Bool("dry-run", false, "valida alcance y muestra el plan sin ejecutar ni escribir archivos (admite --json)")
 	command.Flags().Bool("no-import", false, "no importa automáticamente el XML de los pasos exitosos a la colección de hallazgos")
 	command.Flags().Bool("yes", false, "confirma todos los pasos sin preguntar; obligatorio si stdin no es una terminal. Se registra como confirmation=yes_flag en audit.jsonl")
+	command.Flags().String("ports", "", "puertos TCP a comprobar en los pasos de puertos (p. ej. 22,80,8000-8100 o 1-65535); sin esto nmap usa sus 1000 más comunes")
+	command.Flags().Int("top-ports", 0, "comprueba los N puertos más comunes de nmap (1-65535); excluyente con --ports")
 	command.Flags().String("engagement", "", "directorio del engagement")
 	command.Flags().String("target", "", "IP/CIDR literal contenido completamente en el alcance")
 	rootCmd.AddCommand(command)
@@ -56,8 +61,8 @@ func stdinIsTerminal(r io.Reader) bool {
 	return err == nil && info.Mode()&os.ModeCharDevice != 0
 }
 
-func previewRun(cmd *cobra.Command, dir, slug, target string) error {
-	plan, err := runner.Plan(dir, slug, target)
+func previewRun(cmd *cobra.Command, dir, slug, target string, params runner.Params) error {
+	plan, err := runner.PlanWith(dir, slug, target, params)
 	if err != nil {
 		return err
 	}

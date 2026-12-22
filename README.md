@@ -85,6 +85,14 @@ blackarch-cli engagement show ./lab
 blackarch-cli run nmap-recon --engagement ./lab --target 192.0.2.10
 ```
 
+Por defecto los pasos de puertos usan los 1000 más comunes de nmap (un servicio
+en un puerto fuera de ese conjunto, como Redis 6379, no aparece). Para ajustarlo:
+`--ports 22,80,6379,8000-8100` (o `1-65535`) o `--top-ports N`, excluyentes.
+Los valores se validan contra una gramática cerrada (solo dígitos, comas y
+rangos, puertos 1-65535) y van como argumentos separados, nunca como flags
+libres; los pasos de descubrimiento (`-sn`) no los aceptan. El comando exacto
+queda en `audit.jsonl`.
+
 `run` pregunta cada paso en una terminal. Si stdin es una tubería o
 redirección (`yes | blackarch-cli run ...`) se rechaza; para automatizar usa
 `--yes`, que confirma todos los pasos y queda registrado como

@@ -69,6 +69,8 @@ type Runner struct {
 	// AssumeYes confirma cada paso sin preguntar (--yes). Queda registrado en
 	// la auditoría como confirmation=yes_flag.
 	AssumeYes bool
+	// Params afina los pasos de puertos de la plantilla (lista cerrada y validada).
+	Params Params
 }
 
 type audit struct{ log *auditlog.Log }
@@ -83,7 +85,7 @@ func (a audit) write(event Event) error {
 // Only the closed registry of reviewed templates is executable; browsing other
 // playbooks does not imply a reviewed execution template exists for them.
 func (r Runner) Run(ctx context.Context, dir, slug, target string, stdin io.Reader, stdout, stderr io.Writer) (result Result, retErr error) {
-	e, template, err := loadValidated(dir, slug, target)
+	e, template, err := loadValidated(dir, slug, target, r.Params)
 	if err != nil {
 		return result, err
 	}
@@ -140,7 +142,7 @@ func (r Runner) Run(ctx context.Context, dir, slug, target string, stdin io.Read
 		executor = ProcessExecutor{}
 	}
 	reader := bufio.NewReader(stdin)
-	plan := buildPlan(e.Dir, slug, target, result.RunID, template)
+	plan := buildPlan(e.Dir, slug, target, result.RunID, template, r.Params)
 	for index, step := range plan.Steps {
 		event.Step = step.Number
 		relative, args := step.Artifact, step.Args
