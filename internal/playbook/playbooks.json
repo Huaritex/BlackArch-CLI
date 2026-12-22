@@ -13,6 +13,10 @@
         "note": "Captura handshakes de las redes WiFi cercanas de forma automática."
       },
       {
+        "tool": "aircrack-ng",
+        "note": "Comprobar el handshake capturado y probar la clave con un diccionario."
+      },
+      {
         "tool": "mdk3",
         "note": "Forzar la desconexión de clientes (deauth) para acelerar la captura de un handshake."
       },
@@ -75,6 +79,14 @@
         "note": "Identificar el tipo de hash antes de elegir cómo crackearlo."
       },
       {
+        "tool": "hashcat",
+        "note": "Crackear los hashes identificados usando GPU, con diccionarios y reglas."
+      },
+      {
+        "tool": "john",
+        "note": "Alternativa por CPU y para extraer hashes de archivos cifrados (zip2john y similares)."
+      },
+      {
         "tool": "crowbar",
         "note": "Fuerza bruta contra servicios de red (RDP, SSH, VNC, etc.) con las wordlists generadas."
       },
@@ -89,6 +101,14 @@
     "name": "Escaneo y reconocimiento de red",
     "description": "Descubrir hosts y servicios activos en una red antes de profundizar en cada uno.",
     "steps": [
+      {
+        "tool": "nmap",
+        "note": "Descubrir hosts, puertos y servicios del rango autorizado; el punto de partida habitual."
+      },
+      {
+        "tool": "masscan",
+        "note": "Barrido rápido de puertos en rangos grandes, con la tasa limitada (--rate)."
+      },
       {
         "tool": "netdiscover",
         "note": "Descubrimiento activo/pasivo de hosts en la red, útil incluso sin DHCP."
