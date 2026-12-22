@@ -32,6 +32,9 @@ type LocalDoc struct {
 	Tool   store.Tool
 	Doc    DocResult
 	Origin string
+	// Repository es el repositorio de pacman que ofrece el paquete; vacío si
+	// pacman no lo conoce. No es una categoría.
+	Repository string
 	// Warnings son fallos no fatales (man roto, pacman con la base bloqueada)
 	// que no impidieron resolver la herramienta pero que el llamador debe
 	// mostrar.
@@ -50,7 +53,7 @@ func (r *Resolver) ResolveLocal(ctx context.Context, name string) (LocalDoc, err
 	}
 
 	tool := store.Tool{Name: name}
-	origin := ""
+	origin, repository := "", ""
 	var warnings []string
 
 	info, found, pkgErr := r.packageInfo(ctx, name)
@@ -62,7 +65,7 @@ func (r *Resolver) ResolveLocal(ctx context.Context, name string) (LocalDoc, err
 		tool.Version = textsafe.Sanitize(info["Version"])
 		tool.Description = textsafe.Sanitize(info["Description"])
 		tool.Homepage = textsafe.Sanitize(info["URL"])
-		tool.Category = textsafe.Sanitize(info["Repository"])
+		repository = textsafe.Sanitize(info["Repository"])
 	} else if r.isInstalled(name) {
 		origin = OriginPATH
 	}
@@ -113,7 +116,7 @@ func (r *Resolver) ResolveLocal(ctx context.Context, name string) (LocalDoc, err
 		doc = newResult(desc, SourceFallback)
 	}
 
-	return LocalDoc{Tool: tool, Doc: doc, Origin: origin, Warnings: warnings}, nil
+	return LocalDoc{Tool: tool, Doc: doc, Origin: origin, Repository: repository, Warnings: warnings}, nil
 }
 
 // packageInfo consulta pacman -Qi (instalado) y luego -Si (repos sincronizados).
@@ -132,6 +135,18 @@ func (r *Resolver) packageInfo(ctx context.Context, name string) (info map[strin
 			continue
 		}
 		if parsed := parsePacmanInfo(out); parsed["Name"] == name {
+			// -Qi no dice de qué repositorio viene; se consulta -Si. Un paquete
+			// de fuera de los repos (p. ej. AUR) queda sin repositorio.
+			if flag == "-Qi" && parsed["Repository"] == "" {
+				out, runErr := r.runCommand(ctx, "pacman", "-Si", "--", name)
+				if runErr == nil {
+					if remote := parsePacmanInfo(out); remote["Name"] == name {
+						parsed["Repository"] = remote["Repository"]
+					}
+				} else if !pacmanNotFound(runErr, out) {
+					failures = append(failures, classifyPacmanErr("-Si", runErr, out))
+				}
+			}
 			return parsed, true, errors.Join(failures...)
 		}
 	}

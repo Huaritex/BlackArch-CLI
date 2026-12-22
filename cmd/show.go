@@ -93,8 +93,13 @@ func runShow(cmd *cobra.Command, args []string) error {
 	tool, err := db.GetTool(ctx, name)
 	var doc docs.DocResult
 	var warnings []string
+	repository := ""
 	switch {
 	case err == nil:
+		repository = tool.Origin
+		if repository == "" {
+			repository = store.OriginBlackArch
+		}
 		doc, err = docs.ResolveWithOptions(ctx, db, tool, opts)
 	case errors.Is(err, store.ErrToolNotFound):
 		// No está en el catálogo BlackArch: resolver en solo lectura contra
@@ -111,7 +116,7 @@ func runShow(cmd *cobra.Command, args []string) error {
 		if err == nil {
 			warnings = append(warnings, local.Warnings...)
 		}
-		tool, doc, origin = local.Tool, local.Doc, local.Origin
+		tool, doc, origin, repository = local.Tool, local.Doc, local.Origin, local.Repository
 	default:
 		return fmt.Errorf("obtener herramienta: %w", err)
 	}
@@ -159,7 +164,7 @@ func runShow(cmd *cobra.Command, args []string) error {
 		if doc.Source == docs.SourceAIGenerated {
 			warning = docs.AIGeneratedWarning
 		}
-		payload := map[string]any{"tool": tool, "source": doc.Source, "origin": origin, "content": content, "translated": translated, "warning": warning}
+		payload := map[string]any{"tool": tool, "source": doc.Source, "origin": origin, "repository": repository, "content": content, "translated": translated, "warning": warning}
 		if translateErr != "" {
 			payload["translate_error"] = translateErr
 		}
@@ -169,7 +174,7 @@ func runShow(cmd *cobra.Command, args []string) error {
 		return writeJSON(cmd, payload)
 	}
 
-	fmt.Fprintln(out, showHeader(tool, doc.Source, origin, translated))
+	fmt.Fprintln(out, showHeader(tool, doc.Source, origin, repository, translated))
 
 	if showRaw {
 		fmt.Fprintln(out, content)
@@ -197,7 +202,7 @@ func terminalWidth(out io.Writer) int {
 	return fallbackRenderWidth
 }
 
-func showHeader(tool store.Tool, source, origin string, translated bool) string {
+func showHeader(tool store.Tool, source, origin, repository string, translated bool) string {
 	labelStyle := lipgloss.NewStyle().Bold(true).Foreground(cliPalette.Accent).Width(12)
 	titleStyle := lipgloss.NewStyle().Bold(true).Foreground(cliPalette.Good)
 
@@ -209,9 +214,9 @@ func showHeader(tool store.Tool, source, origin string, translated bool) string 
 	tool.Name, tool.Category, tool.Version = textsafe.Sanitize(tool.Name), textsafe.Sanitize(tool.Category), textsafe.Sanitize(tool.Version)
 	lines := []string{
 		titleStyle.Render(tool.Name),
-		fmt.Sprintf("%s %s", labelStyle.Render("Categoría:"), tool.Category),
+		fmt.Sprintf("%s %s", labelStyle.Render("Categoría:"), orDash(tool.Category)),
 		fmt.Sprintf("%s %s", labelStyle.Render("Versión:"), versionLabel(tool)),
-		fmt.Sprintf("%s %s", labelStyle.Render("Repositorio:"), repoLabel(tool)),
+		fmt.Sprintf("%s %s", labelStyle.Render("Repositorio:"), repoLabel(repository)),
 		fmt.Sprintf("%s %s", labelStyle.Render("Origen:"), origin),
 		fmt.Sprintf("%s %s", labelStyle.Render("Fuente:"), source),
 		fmt.Sprintf("%s %s", labelStyle.Render("Traducido:"), translatedLabel),
@@ -221,11 +226,22 @@ func showHeader(tool store.Tool, source, origin string, translated bool) string 
 }
 
 // repoLabel nombra el repositorio de pacman del que sale la herramienta.
-func repoLabel(tool store.Tool) string {
-	if tool.Origin == store.OriginArch {
+// repository es el origen del catálogo o el repo que informó pacman.
+func repoLabel(repository string) string {
+	switch repository {
+	case store.OriginBlackArch:
+		return "BlackArch"
+	case store.OriginArch:
 		return "repos oficiales de Arch"
 	}
-	return "BlackArch"
+	return orDash(textsafe.Sanitize(repository))
+}
+
+func orDash(s string) string {
+	if s == "" {
+		return "—"
+	}
+	return s
 }
 
 // versionLabel evita mostrar una versión vacía: las herramientas de Arch no
