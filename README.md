@@ -86,6 +86,17 @@ Ejemplo de `scope.json` (redes reservadas para documentación):
 }
 ```
 
+El archivo admite además una ventana de autorización opcional,
+`"not_before"` y `"not_after"` en RFC 3339 (`2030-01-01T00:00:00Z`): fuera de
+ella `run` se niega, y un paso en curso se corta al llegar `not_after`. Listar y
+reportar siguen disponibles después.
+
+No se admiten como objetivo multicast, broadcast, clase E, link-local (incluido
+`169.254.169.254`) ni `0.0.0.0/8`, salvo `engagement init
+--allow-special-ranges`. Igual que `--allow-large-scope`, queda registrado en
+`scope.json` y `AUTHORIZATION.md`. `run --dry-run` muestra cuántas direcciones
+abarca el objetivo.
+
 ```sh
 blackarch-cli engagement init ./lab --scope scope.json \
   --authorization 'Laboratorio propio; autorización de Cbass'

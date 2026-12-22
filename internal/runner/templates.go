@@ -2,8 +2,10 @@ package runner
 
 import (
 	"fmt"
+	"math/big"
 	"net/netip"
 	"path/filepath"
+	"time"
 
 	"github.com/huaritex/blackarch-cli/internal/engagement"
 )
@@ -26,6 +28,11 @@ type ExecutionPlan struct {
 	Target     string        `json:"target"`
 	RunID      string        `json:"run_id"`
 	Steps      []PlannedStep `json:"steps"`
+	// Addresses es cuántas direcciones abarca el objetivo (texto: un prefijo
+	// IPv6 amplio no cabe en un entero).
+	Addresses string `json:"addresses"`
+	// WindowWarning avisa en la vista previa de que run rechazaría ahora.
+	WindowWarning string `json:"window_warning,omitempty"`
 }
 
 // templateStep es un paso revisado. portScan marca los pasos que comprueban
@@ -92,7 +99,11 @@ func PlanWith(dir, slug, target string, params Params) (ExecutionPlan, error) {
 	if err != nil {
 		return ExecutionPlan{}, err
 	}
-	return buildPlan(e.Dir, slug, target, PreviewRunID, template, params), nil
+	plan := buildPlan(e.Dir, slug, target, PreviewRunID, template, params)
+	if err := e.Scope.CheckWindow(time.Now()); err != nil {
+		plan.WindowWarning = err.Error()
+	}
+	return plan, nil
 }
 
 func buildPlan(dir, slug, target, runID string, template executionTemplate, params Params) ExecutionPlan {
@@ -102,6 +113,7 @@ func buildPlan(dir, slug, target, runID string, template executionTemplate, para
 		address = parsed.Addr().String()
 	}
 	parsed, _ := netip.ParseAddr(address) // Scope validation already rejected unknown syntax.
+	plan.Addresses = addressCount(target)
 	for index, step := range template.steps {
 		args := make([]string, 0, len(step.flags)+6)
 		if parsed.Is6() {
@@ -116,4 +128,12 @@ func buildPlan(dir, slug, target, runID string, template executionTemplate, para
 		plan.Steps = append(plan.Steps, PlannedStep{Number: index + 1, Executable: "nmap", Args: args, Artifact: relative})
 	}
 	return plan
+}
+
+func addressCount(target string) string {
+	prefix, err := netip.ParsePrefix(target)
+	if err != nil {
+		return "1"
+	}
+	return new(big.Int).Lsh(big.NewInt(1), uint(prefix.Addr().BitLen()-prefix.Bits())).String()
 }

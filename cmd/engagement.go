@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/huaritex/blackarch-cli/internal/auditlog"
 	"github.com/huaritex/blackarch-cli/internal/engagement"
@@ -31,6 +32,7 @@ func init() {
 			return closeErr
 		}
 		scope.AllowLargeScope, _ = cmd.Flags().GetBool("allow-large-scope")
+		scope.AllowSpecialRanges, _ = cmd.Flags().GetBool("allow-special-ranges")
 		e, err := engagement.Create(args[0], scope, authorization)
 		if err != nil {
 			return err
@@ -41,11 +43,15 @@ func init() {
 		if e.Scope.AllowLargeScope {
 			fmt.Fprintln(cmd.ErrOrStderr(), "AVISO: alcance amplio aceptado explícitamente; quedó registrado en scope.json y AUTHORIZATION.md.")
 		}
+		if e.Scope.AllowSpecialRanges {
+			fmt.Fprintln(cmd.ErrOrStderr(), "AVISO: rangos especiales aceptados explícitamente; quedó registrado en scope.json y AUTHORIZATION.md.")
+		}
 		fmt.Fprintf(cmd.OutOrStdout(), "Engagement creado: %s\nAlcance: %v\n", e.Dir, e.Scope.Targets)
 		return nil
 	}}
 	create.Flags().String("scope", "", "archivo JSON con version, targets y exclude opcional (IP/CIDR)")
 	create.Flags().Bool("allow-large-scope", false, "acepta explícitamente un alcance mayor a /16 IPv4 o /112 IPv6 (queda registrado)")
+	create.Flags().Bool("allow-special-ranges", false, "acepta explícitamente multicast, broadcast, link-local o 0.0.0.0/8 (queda registrado)")
 	create.Flags().String("authorization", "", "nota de autorización para este engagement")
 	show := &cobra.Command{Use: "show <directory>", Short: "Muestra alcance y autorización", Args: cobra.ExactArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
 		e, err := engagement.Load(args[0])
@@ -55,7 +61,15 @@ func init() {
 		if jsonOutput {
 			return writeJSON(cmd, e)
 		}
-		fmt.Fprintf(cmd.OutOrStdout(), "%s\nAlcance: %v\nExclusiones: %v\nAutorización: %s\n", e.Dir, e.Scope.Targets, e.Scope.Exclude, e.Authorization)
+		fmt.Fprintf(cmd.OutOrStdout(), "%s\nAlcance: %v\nExclusiones: %v\n", e.Dir, e.Scope.Targets, e.Scope.Exclude)
+		if e.Scope.NotBefore != nil || e.Scope.NotAfter != nil {
+			window := "vigente"
+			if err := e.Scope.CheckWindow(time.Now()); err != nil {
+				window = err.Error()
+			}
+			fmt.Fprintf(cmd.OutOrStdout(), "Ventana: %s → %s (%s)\n", formatBound(e.Scope.NotBefore), formatBound(e.Scope.NotAfter), window)
+		}
+		fmt.Fprintf(cmd.OutOrStdout(), "Autorización: %s\n", e.Authorization)
 		return nil
 	}}
 	verify := &cobra.Command{Use: "verify <directory>", Short: "Verifica la cadena de hashes de audit.jsonl", Long: "Comprueba que audit.jsonl no fue editado, reordenado ni tuvo líneas borradas o insertadas. El truncado de las últimas líneas solo se detecta anclando la huella (head) y el número de entradas fuera del equipo y pasándolas con --expect-head y --expect-entries. Las líneas de versiones anteriores sin cadena se cuentan como no verificables.", Args: cobra.ExactArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
@@ -89,4 +103,11 @@ func init() {
 	parent.AddCommand(create, show, auditCmd)
 	parent.AddCommand(newEngagementEvidenceCommands()...)
 	rootCmd.AddCommand(parent)
+}
+
+func formatBound(t *time.Time) string {
+	if t == nil {
+		return "sin límite"
+	}
+	return t.Format(time.RFC3339)
 }

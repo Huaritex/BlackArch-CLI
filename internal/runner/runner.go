@@ -71,6 +71,8 @@ type Runner struct {
 	AssumeYes bool
 	// Params afina los pasos de puertos de la plantilla (lista cerrada y validada).
 	Params Params
+	// Now es el reloj para la ventana de autorización (nil = time.Now).
+	Now func() time.Time
 }
 
 type audit struct{ log *auditlog.Log }
@@ -90,6 +92,13 @@ func (r Runner) Run(ctx context.Context, dir, slug, target string, stdin io.Read
 		return result, err
 	}
 	if err := ctx.Err(); err != nil {
+		return result, err
+	}
+	now := r.Now
+	if now == nil {
+		now = time.Now
+	}
+	if err := e.Scope.CheckWindow(now()); err != nil {
 		return result, err
 	}
 	lock, err := os.OpenFile(filepath.Join(e.Dir, ".run.lock"), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
@@ -176,6 +185,9 @@ func (r Runner) Run(ctx context.Context, dir, slug, target string, stdin io.Read
 		if err := current.Scope.Allows(target); err != nil {
 			return result, finish("failed", err)
 		}
+		if err := current.Scope.CheckWindow(now()); err != nil {
+			return result, finish("failed", err)
+		}
 		if err := ctx.Err(); err != nil {
 			return result, finish("cancelled", err)
 		}
@@ -196,7 +208,16 @@ func (r Runner) Run(ctx context.Context, dir, slug, target string, stdin io.Read
 			_ = output.Close()
 			return result, err
 		}
-		processErr := executor.Run(ctx, step.Executable, args, e.Dir, io.MultiWriter(output, stdout), io.MultiWriter(output, stderr))
+		// El fin de la ventana también corta un paso en curso.
+		stepCtx, cancel := ctx, context.CancelFunc(func() {})
+		if e.Scope.NotAfter != nil {
+			stepCtx, cancel = context.WithDeadline(ctx, *e.Scope.NotAfter)
+		}
+		processErr := executor.Run(stepCtx, step.Executable, args, e.Dir, io.MultiWriter(output, stdout), io.MultiWriter(output, stderr))
+		if processErr != nil && ctx.Err() == nil && errors.Is(stepCtx.Err(), context.DeadlineExceeded) {
+			processErr = fmt.Errorf("la ventana de autorización terminó durante el paso: %w", processErr)
+		}
+		cancel()
 		syncErr := output.Sync()
 		closeErr := output.Close()
 		if err := errors.Join(processErr, syncErr, closeErr); err != nil {

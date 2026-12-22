@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 )
 
 const maxDocumentSize = 1 << 20
@@ -25,6 +26,13 @@ type Scope struct {
 	// alcance mayor a /16 (IPv4) o /112 (IPv6). Solo lo fija la CLI
 	// (--allow-large-scope); un scope.json de entrada no puede traerlo.
 	AllowLargeScope bool `json:"allow_large_scope,omitempty"`
+	// AllowSpecialRanges registra la aceptación explícita de multicast,
+	// broadcast, link-local o 0.0.0.0/8 (--allow-special-ranges).
+	AllowSpecialRanges bool `json:"allow_special_ranges,omitempty"`
+	// NotBefore y NotAfter delimitan la ventana de autorización (RFC 3339).
+	// Solo restringen la ejecución: consultar y reportar sigue permitido.
+	NotBefore *time.Time `json:"not_before,omitempty"`
+	NotAfter  *time.Time `json:"not_after,omitempty"`
 }
 
 // Límites por defecto: un /16 son 65 536 direcciones IPv4; un /112 también
@@ -33,6 +41,48 @@ const (
 	minTargetBitsV4 = 16
 	minTargetBitsV6 = 112
 )
+
+// specialRanges son destinos que casi nunca forman parte de un alcance:
+// 0.0.0.0/8 y ::, link-local, multicast y la clase E (incluye 255.255.255.255).
+var specialRanges = []netip.Prefix{
+	netip.MustParsePrefix("0.0.0.0/8"),
+	netip.MustParsePrefix("169.254.0.0/16"),
+	netip.MustParsePrefix("224.0.0.0/4"),
+	netip.MustParsePrefix("240.0.0.0/4"),
+	netip.MustParsePrefix("::/128"),
+	netip.MustParsePrefix("fe80::/10"),
+	netip.MustParsePrefix("ff00::/8"),
+}
+
+// specialRange devuelve el rango especial que contiene por completo a p. Se
+// usa contención y no solape: un alcance amplio aceptado aparte (0.0.0.0/0) no
+// cuenta como especial, pero sus direcciones especiales siguen sin admitirse.
+func specialRange(p netip.Prefix) (netip.Prefix, bool) {
+	for _, special := range specialRanges {
+		if special.Bits() <= p.Bits() && special.Contains(p.Addr()) {
+			return special, true
+		}
+	}
+	return netip.Prefix{}, false
+}
+
+func (s Scope) checkSpecial(value string, p netip.Prefix) error {
+	if special, found := specialRange(p); found && !s.AllowSpecialRanges {
+		return fmt.Errorf("scope: %q cae en el rango especial %s (multicast, broadcast, link-local o 0.0.0.0/8); use --allow-special-ranges para aceptarlo de forma explícita", value, special)
+	}
+	return nil
+}
+
+// CheckWindow indica si now está dentro de la ventana de autorización.
+func (s Scope) CheckWindow(now time.Time) error {
+	if s.NotBefore != nil && now.Before(*s.NotBefore) {
+		return fmt.Errorf("fuera de la ventana de autorización: empieza %s", s.NotBefore.Format(time.RFC3339))
+	}
+	if s.NotAfter != nil && !now.Before(*s.NotAfter) {
+		return fmt.Errorf("fuera de la ventana de autorización: terminó %s", s.NotAfter.Format(time.RFC3339))
+	}
+	return nil
+}
 
 type Engagement struct {
 	Dir           string `json:"directory"`
@@ -57,16 +107,19 @@ func prefix(value string) (netip.Prefix, error) {
 	return p, nil
 }
 
-// Validate comprueba sintaxis y tamaño del alcance.
+// Validate comprueba sintaxis, rangos especiales y tamaño del alcance.
 func (s Scope) Validate() error {
 	if err := s.validateSyntax(); err != nil {
 		return err
 	}
-	if s.AllowLargeScope {
-		return nil
-	}
 	for _, value := range s.Targets {
 		p, _ := prefix(value)
+		if err := s.checkSpecial(value, p); err != nil {
+			return err
+		}
+		if s.AllowLargeScope {
+			continue
+		}
 		min := minTargetBitsV6
 		if p.Addr().Is4() {
 			min = minTargetBitsV4
@@ -85,6 +138,9 @@ func (s Scope) validateSyntax() error {
 	if len(s.Targets) == 0 {
 		return errors.New("scope: targets no puede estar vacío")
 	}
+	if s.NotBefore != nil && s.NotAfter != nil && !s.NotAfter.After(*s.NotBefore) {
+		return errors.New("scope: not_after debe ser posterior a not_before")
+	}
 	for _, values := range [][]string{s.Targets, s.Exclude} {
 		for _, value := range values {
 			if _, err := prefix(value); err != nil {
@@ -102,6 +158,9 @@ func (s Scope) Allows(target string) error {
 	}
 	requested, err := prefix(target)
 	if err != nil {
+		return err
+	}
+	if err := s.checkSpecial(target, requested); err != nil {
 		return err
 	}
 	allowed := false
@@ -155,10 +214,14 @@ func parseScope(r io.Reader, stored bool) (Scope, error) {
 			return Scope{}, errors.New("scope contiene claves duplicadas")
 		}
 		switch key {
-		case "version", "targets", "exclude":
+		case "version", "targets", "exclude", "not_before", "not_after":
 		case "allow_large_scope":
 			if !stored {
 				return Scope{}, errors.New("allow_large_scope no se acepta en el archivo de entrada; use --allow-large-scope")
+			}
+		case "allow_special_ranges":
+			if !stored {
+				return Scope{}, errors.New("allow_special_ranges no se acepta en el archivo de entrada; use --allow-special-ranges")
 			}
 		default:
 			return Scope{}, fmt.Errorf("campo scope desconocido: %q", key)
@@ -167,6 +230,10 @@ func parseScope(r io.Reader, stored bool) (Scope, error) {
 		var value json.RawMessage
 		if err := keys.Decode(&value); err != nil {
 			return Scope{}, err
+		}
+		// null dejaría sin ventana a quien creyó haberla puesto.
+		if (key == "not_before" || key == "not_after") && string(value) == "null" {
+			return Scope{}, fmt.Errorf("scope: %s no puede ser null", key)
 		}
 	}
 	dec := json.NewDecoder(bytes.NewReader(data))
@@ -217,6 +284,9 @@ func Create(dir string, scope Scope, authorization string) (*Engagement, error) 
 	}
 	if scope.AllowLargeScope {
 		authorization += "\n\nAVISO: alcance mayor a /16 IPv4 o /112 IPv6 aceptado explícitamente (--allow-large-scope)."
+	}
+	if scope.AllowSpecialRanges {
+		authorization += "\n\nAVISO: rangos especiales (multicast, broadcast, link-local o 0.0.0.0/8) aceptados explícitamente (--allow-special-ranges)."
 	}
 	absolute, err := filepath.Abs(dir)
 	if err != nil {

@@ -20,7 +20,7 @@ Registro de lo que cada fase dejó fuera. Se revisa al final del plan.
 - [ ] `claude`/`codex` heredan `HOME`: pueden leer su propia config y credenciales (intencional, pero sin aislar).
 
 ## F1.4 — límites de alcance
-- [ ] Ventana de validez (`not_before` / `not_after`) del scope: no implementada (no estaba en las decisiones aprobadas; el plan la lista).
+- [x] Ventana de validez (`not_before` / `not_after`) del scope: implementada.
 - [ ] Engagements existentes con alcance > /16 o > /112 (p. ej. IPv6 /64) dejan de cargar; no hay comando de migración. Evaluar `engagement migrate` o un mensaje más guiado en `Load`.
 - [ ] El override se registra en `scope.json` y `AUTHORIZATION.md`, pero aún no en `audit.jsonl` (entra con F1.6).
 - [ ] `evidencebundle` valida el scope del manifiesto con `Validate()`: un bundle viejo con alcance grande no verifica; decidir si el verificador debe aceptarlo.
@@ -120,7 +120,8 @@ El plan se dio por perdido al definir F7 y F8, así que lo entregado no correspo
 
 - [x] **F1.5:** `install` y `playbooks --install` rechazan la confirmación por pipe sin `--yes`, entregan `/dev/tty` a `sudo pacman` y registran en `install-audit.jsonl` (también la TUI).
 - [ ] `install-audit.jsonl` no tiene comando de verificación ni de consulta (`engagement audit` solo abre engagements).
-- [ ] F1.4: ventana `not_before`/`not_after` y rechazo explícito de multicast, broadcast y link-local.
+- [x] F1.4: ventana `not_before`/`not_after`, rangos especiales solo con `--allow-special-ranges` y número de direcciones en `run --dry-run`.
+- [ ] Un engagement ya creado con un objetivo en rango especial deja de cargar; no hay comando de migración.
 - [ ] F1.6: hashes de scope, autorización y ejecutable nmap en el audit; `report` y `findings list` no verifican la cadena.
 - [ ] F2.2: `doctor` no valida el modelo (y sigue habiendo un modelo por defecto fijo).
 - [ ] F2.3: `show` no quita ANSI cuando stdout no es TTY.

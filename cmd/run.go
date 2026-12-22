@@ -73,7 +73,10 @@ func previewRun(cmd *cobra.Command, dir, slug, target string, params runner.Para
 		return writeJSON(cmd, plan)
 	}
 	out := cmd.OutOrStdout()
-	fmt.Fprintf(out, "Plan: %s\nEngagement: %s\nObjetivo: %s\n", plan.Playbook, plan.Engagement, plan.Target)
+	fmt.Fprintf(out, "Plan: %s\nEngagement: %s\nObjetivo: %s\nDirecciones: %s\n", plan.Playbook, plan.Engagement, plan.Target, plan.Addresses)
+	if plan.WindowWarning != "" {
+		fmt.Fprintf(out, "AVISO: %s (run lo rechazará)\n", plan.WindowWarning)
+	}
 	for _, step := range plan.Steps {
 		fmt.Fprintf(out, "Paso %d: %s %q\nXML: %s\n", step.Number, step.Executable, step.Args, step.Artifact)
 	}
