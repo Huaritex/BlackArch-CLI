@@ -9,6 +9,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"net/http"
 	"net/url"
 	"os"
 	"os/exec"
@@ -85,6 +86,11 @@ type Config struct {
 	// PacmanQi devuelve la salida de `pacman -Qi <name>` con LC_ALL=C.
 	// Por defecto ejecuta pacman; nunca ejecuta el binario de la herramienta.
 	PacmanQi func(ctx context.Context, name string) (string, error)
+	// Online añade la comprobación del modelo contra OpenRouter; sin esto
+	// doctor no usa la red.
+	Online     bool
+	ModelsURL  string
+	HTTPClient *http.Client
 }
 
 // Run ejecuta todos los checks en orden. Solo retorna error si la
@@ -115,6 +121,9 @@ func Run(ctx context.Context, cfg Config) (Report, error) {
 	checks = append(checks, checkEvidence(cfg))
 	checks = append(checks, checkLocks(cfg))
 	checks = append(checks, checkAI(cfg))
+	if cfg.Online {
+		checks = append(checks, checkModel(ctx, cfg))
+	}
 
 	if err := ctx.Err(); err != nil {
 		return Report{}, fmt.Errorf("doctor: diagnóstico interrumpido: %w", err)
@@ -468,6 +477,8 @@ func checkAI(cfg Config) Check {
 		provider = "openrouter"
 	}
 	hasKey := cfg.Getenv("OPENROUTER_API_KEY") != ""
+	// OpenRouter necesita clave y modelo: no hay modelo por defecto.
+	ready := hasKey && cfg.Getenv("OPENROUTER_MODEL") != ""
 	hasBin := func(bin string) bool {
 		_, err := cfg.LookPath(bin)
 		return err == nil
@@ -476,14 +487,14 @@ func checkAI(cfg Config) Check {
 	var hint string
 	switch provider {
 	case "openrouter":
-		configured = hasKey
-		hint = "exportar OPENROUTER_API_KEY (el valor no se muestra)"
+		configured = ready
+		hint = "exportar OPENROUTER_API_KEY (el valor no se muestra) y OPENROUTER_MODEL"
 	case "claude", "codex":
 		configured = hasBin(provider)
 		hint = "instalar la CLI " + provider + " en PATH"
 	case "auto":
-		configured = hasKey || hasBin("claude") || hasBin("codex")
-		hint = "exportar OPENROUTER_API_KEY o instalar claude/codex"
+		configured = ready || hasBin("claude") || hasBin("codex")
+		hint = "exportar OPENROUTER_API_KEY y OPENROUTER_MODEL, o instalar claude/codex"
 	default:
 		return newCheck(name, StatusWarn, fmt.Sprintf("BLACKARCH_AI_PROVIDER=%q inválido", provider),
 			"usar openrouter, claude, codex o auto")

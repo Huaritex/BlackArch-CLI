@@ -44,7 +44,7 @@ func fixture(t *testing.T) Config {
 	dtd := filepath.Join(root, "nmap.dtd")
 	mustWrite(t, dtd, "<!ELEMENT nmaprun ANY>\n")
 
-	env := map[string]string{"BLACKARCH_AI_PROVIDER": "openrouter", "OPENROUTER_API_KEY": fakeAIKey}
+	env := map[string]string{"BLACKARCH_AI_PROVIDER": "openrouter", "OPENROUTER_API_KEY": fakeAIKey, "OPENROUTER_MODEL": "test/model"}
 	return Config{
 		OSReleasePath: osRelease,
 		DBPath:        dbPath,

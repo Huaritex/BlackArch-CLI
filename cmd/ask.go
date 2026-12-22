@@ -25,7 +25,7 @@ var askCmd = &cobra.Command{
 		"reales por búsqueda de texto completo (FTS5) y recién sobre esa\n" +
 		"lista le pide a un modelo que elija y justifique:\n" +
 		"el modelo nunca puede sugerir una herramienta que no esté en el\n" +
-		"catálogo local. Sin OPENROUTER_API_KEY configurada (o si la llamada\n" +
+		"catálogo local. Sin un proveedor configurado (o si la llamada\n" +
 		"falla), igual muestra los mejores candidatos por búsqueda, sin\n" +
 		"ranking ni motivo de IA.\n\n" +
 		"No hace falta entrecomillar la consulta.",
@@ -128,7 +128,7 @@ func runAsk(cmd *cobra.Command, args []string) error {
 	} else if aiFailure != nil {
 		fmt.Fprintln(out, "Coincidencias por búsqueda de texto: el proveedor de IA falló, sin ranking ni motivo.")
 	} else {
-		fmt.Fprintln(out, "Coincidencias por búsqueda de texto (sin ranking por IA); configurá BLACKARCH_AI_PROVIDER o OPENROUTER_API_KEY para sugerencias justificadas.")
+		fmt.Fprintln(out, "Coincidencias por búsqueda de texto (sin ranking por IA); configurá OPENROUTER_API_KEY y OPENROUTER_MODEL, o BLACKARCH_AI_PROVIDER, para sugerencias justificadas.")
 	}
 	fmt.Fprintln(out)
 

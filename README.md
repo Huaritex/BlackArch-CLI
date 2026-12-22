@@ -319,12 +319,17 @@ cat manual.md | blackarch-cli translate --provider codex --lang es
 ```
 
 El predeterminado es `openrouter`, compatible con la configuración anterior.
-`auto` elige OpenRouter si hay key; después busca `claude` y luego `codex`.
+`auto` elige OpenRouter si hay key y modelo; después busca `claude` y luego
+`codex`.
 
 ```sh
 export OPENROUTER_API_KEY='tu-api-key'
-export OPENROUTER_MODEL='google/gemini-3.5-flash'  # opcional
+export OPENROUTER_MODEL='google/gemini-3.5-flash'  # obligatorio
+blackarch-cli doctor --online                       # comprueba que exista
 ```
+
+No hay modelo por defecto: los ids de OpenRouter se retiran. `doctor` solo usa
+la red con `--online`, para leer la lista pública de modelos sin enviar la clave.
 
 Los adaptadores locales pasan el prompt por stdin, trabajan en un directorio
 temporal privado y restringen herramientas/sesiones. Requieren versiones de

@@ -18,6 +18,7 @@ func TestChat_ReturnsRawContent(t *testing.T) {
 		HTTPClient: server.Client(),
 		BaseURL:    server.URL,
 		APIKey:     "test-key",
+		Model:      "test/model",
 	}
 
 	got, err := tr.Chat(context.Background(), "sos un asistente de prueba", "necesito escanear una red")

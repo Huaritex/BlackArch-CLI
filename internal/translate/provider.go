@@ -22,7 +22,7 @@ func (t *Translator) resolveProvider() (string, error) {
 		provider = "openrouter"
 	}
 	if provider == "auto" {
-		if t.APIKey != "" || os.Getenv("OPENROUTER_API_KEY") != "" {
+		if (t.APIKey != "" || os.Getenv("OPENROUTER_API_KEY") != "") && t.resolveModel() != "" {
 			return "openrouter", nil
 		}
 		for _, name := range []string{"claude", "codex"} {
@@ -30,7 +30,7 @@ func (t *Translator) resolveProvider() (string, error) {
 				return name, nil
 			}
 		}
-		return "", fmt.Errorf("translate: auto no encontró OPENROUTER_API_KEY, claude ni codex")
+		return "", fmt.Errorf("translate: auto no encontró OPENROUTER_API_KEY con OPENROUTER_MODEL, ni claude, ni codex")
 	}
 	switch provider {
 	case "openrouter", "claude", "codex":

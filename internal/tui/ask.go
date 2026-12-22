@@ -158,7 +158,7 @@ func (m Model) viewAskResults() string {
 		} else if m.askAIFailure != "" {
 			sections = append(sections, errorStyle.Render("El proveedor de IA falló ("+m.askAIFailure+"); coincidencias por texto sin ranking."), "")
 		} else if m.askSource == "" {
-			sections = append(sections, mutedStyle.Render("Coincidencias por búsqueda de texto (sin ranking por IA); configurá OPENROUTER_API_KEY para sugerencias justificadas."), "")
+			sections = append(sections, mutedStyle.Render("Coincidencias por búsqueda de texto (sin ranking por IA); configurá OPENROUTER_API_KEY y OPENROUTER_MODEL para sugerencias justificadas."), "")
 		}
 		sections = append(sections, m.askResultsListView(), "")
 	}

@@ -46,7 +46,7 @@ func useDoctorConfig(t *testing.T, mutate func(*doctor.Config)) {
 			EvidenceDir:   dir,
 			LookPath:      func(name string) (string, error) { return "/usr/bin/" + name, nil },
 			Getenv: func(k string) string {
-				return map[string]string{"BLACKARCH_AI_PROVIDER": "openrouter", "OPENROUTER_API_KEY": fakeDoctorKey}[k]
+				return map[string]string{"BLACKARCH_AI_PROVIDER": "openrouter", "OPENROUTER_API_KEY": fakeDoctorKey, "OPENROUTER_MODEL": "test/model"}[k]
 			},
 			Packages: fakeDoctorPackages{},
 			PacmanQi: func(context.Context, string) (string, error) { return "7.95-1", nil },

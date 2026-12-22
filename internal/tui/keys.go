@@ -52,7 +52,7 @@ func helpEntries() [][2]string {
 		{"enter", "abrir el detalle de la herramienta seleccionada"},
 		{"f", "marcar/desmarcar la herramienta como favorita"},
 		{"i", "instalar la herramienta seleccionada (pide confirmación y contraseña de sudo)"},
-		{"a", "preguntar en lenguaje natural qué herramienta usar (rankeo por IA si hay OPENROUTER_API_KEY)"},
+		{"a", "preguntar en lenguaje natural qué herramienta usar (rankeo por IA si hay proveedor configurado)"},
 		{"p", "ver playbooks: colecciones curadas de herramientas por tarea"},
 		{"?", "mostrar/ocultar esta ayuda"},
 		{"esc/q", "volver a la vista anterior, o salir desde la vista raíz"},

@@ -128,6 +128,7 @@ func TestProviderSelection(t *testing.T) {
 		t.Fatalf("auto provider = %q, %v", got, err)
 	}
 	t.Setenv("OPENROUTER_API_KEY", "test-key")
+	t.Setenv("OPENROUTER_MODEL", "test/model")
 	got, err = tr.resolveProvider()
 	if err != nil || got != "openrouter" {
 		t.Fatalf("auto with key = %q, %v", got, err)

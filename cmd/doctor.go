@@ -12,19 +12,24 @@ import (
 	"github.com/huaritex/blackarch-cli/internal/textsafe"
 )
 
-var doctorDir string
+var (
+	doctorDir    string
+	doctorOnline bool
+)
 
 func init() {
 	c := &cobra.Command{
 		Use:   "doctor",
 		Short: "Diagnostica el entorno local (SO, pacman, base, permisos, nmap, IA)",
 		Long: "Ejecuta checks de solo lectura: no modifica la base, no cambia permisos,\n" +
-			"no ejecuta herramientas ni consulta la red. Sale con error si algún check\n" +
+			"no ejecuta herramientas ni consulta la red salvo con --online, que valida\n" +
+			"OPENROUTER_MODEL contra la lista pública (sin enviar la clave). Sale con error si algún check\n" +
 			"está en FAIL; las advertencias no fallan.",
 		Args: cobra.NoArgs,
 		RunE: runDoctor,
 	}
 	c.Flags().StringVar(&doctorDir, "dir", "", "engagement o directorio de evidencia a verificar, incluidos sus locks (por defecto, el de datos)")
+	c.Flags().BoolVar(&doctorOnline, "online", false, "consulta la lista pública de modelos de OpenRouter para validar OPENROUTER_MODEL")
 	rootCmd.AddCommand(c)
 }
 
@@ -43,6 +48,7 @@ func runDoctor(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return fmt.Errorf("doctor: %w", err)
 	}
+	cfg.Online = doctorOnline
 	ctx := cmd.Context()
 	if ctx == nil {
 		ctx = context.Background()

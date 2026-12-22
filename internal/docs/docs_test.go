@@ -417,7 +417,7 @@ func TestResolve_AIGeneratedCachedSecondCall(t *testing.T) {
 	server := newMockOpenRouterServer(t, string(inner), &calls)
 	defer server.Close()
 
-	tr := &translate.Translator{HTTPClient: server.Client(), BaseURL: server.URL, APIKey: "test-key"}
+	tr := &translate.Translator{HTTPClient: server.Client(), BaseURL: server.URL, APIKey: "test-key", Model: "test/model"}
 
 	r := &Resolver{
 		LookPath:    func(file string) (string, error) { return "", errors.New("not found") },
@@ -477,7 +477,7 @@ func TestResolve_AIGeneratedMalformedJSONFallsBackWithoutCrashing(t *testing.T) 
 	server := newMockOpenRouterServer(t, "esto no es JSON en absoluto", &calls)
 	defer server.Close()
 
-	tr := &translate.Translator{HTTPClient: server.Client(), BaseURL: server.URL, APIKey: "test-key"}
+	tr := &translate.Translator{HTTPClient: server.Client(), BaseURL: server.URL, APIKey: "test-key", Model: "test/model"}
 
 	r := &Resolver{
 		LookPath:    func(file string) (string, error) { return "", errors.New("not found") },

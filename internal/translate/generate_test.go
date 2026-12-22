@@ -54,6 +54,7 @@ func TestGenerateDoc_ParsesJSON(t *testing.T) {
 		HTTPClient: server.Client(),
 		BaseURL:    server.URL,
 		APIKey:     "test-key",
+		Model:      "test/model",
 	}
 
 	got, err := tr.GenerateDoc(context.Background(), store.Tool{
@@ -91,6 +92,7 @@ func TestGenerateDoc_RetriesOnceOnMalformedThenErrors(t *testing.T) {
 		HTTPClient: server.Client(),
 		BaseURL:    server.URL,
 		APIKey:     "test-key",
+		Model:      "test/model",
 	}
 
 	_, err := tr.GenerateDoc(context.Background(), store.Tool{

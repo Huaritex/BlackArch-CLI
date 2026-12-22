@@ -49,7 +49,8 @@ var showCmd = &cobra.Command{
 	Long: "Muestra la ficha de una herramienta (categoría, versión, fuente) y su\n" +
 		"manual renderizado en la terminal. Si el manual está en otro idioma,\n" +
 		"se traduce automáticamente vía OpenRouter (requiere la variable de\n" +
-		"entorno OPENROUTER_API_KEY); las traducciones se cachean para no\n" +
+		"entorno OPENROUTER_API_KEY y OPENROUTER_MODEL, u otro proveedor en\n" +
+		"BLACKARCH_AI_PROVIDER); las traducciones se cachean para no\n" +
 		"retraducir el mismo contenido. Con --no-translate se muestra el\n" +
 		"original, y con --raw se imprime texto plano apto para pipes.\n\n" +
 		"Por defecto la consulta es pasiva: se lee la man page pero jamás se\n" +

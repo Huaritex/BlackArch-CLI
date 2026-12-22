@@ -61,6 +61,7 @@ func TestTranslate_SecondCallHitsCacheNotHTTP(t *testing.T) {
 		HTTPClient: server.Client(),
 		BaseURL:    server.URL,
 		APIKey:     "test-key",
+		Model:      "test/model",
 	}
 
 	ctx := context.Background()
@@ -130,6 +131,7 @@ func TestTranslate_RetriesOnServerErrorThenSucceeds(t *testing.T) {
 		HTTPClient: server.Client(),
 		BaseURL:    server.URL,
 		APIKey:     "test-key",
+		Model:      "test/model",
 		Sleep:      func(time.Duration) {},
 	}
 
@@ -160,6 +162,7 @@ func TestTranslate_GivesUpAfterMaxAttempts(t *testing.T) {
 		HTTPClient: server.Client(),
 		BaseURL:    server.URL,
 		APIKey:     "test-key",
+		Model:      "test/model",
 		Sleep:      func(time.Duration) {},
 	}
 

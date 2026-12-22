@@ -17,12 +17,6 @@ import (
 	"github.com/huaritex/blackarch-cli/internal/textsafe"
 )
 
-// defaultModel es el modelo de OpenRouter usado si OPENROUTER_MODEL no está
-// seteada. Debe existir en https://openrouter.ai/api/v1/models; los ids
-// retirados devuelven HTTP 404 (google/gemini-2.5-flash ya no existe). Se
-// fija una versión concreta para que el comportamiento no cambie en silencio.
-const defaultModel = "google/gemini-3.5-flash"
-
 const openRouterURL = "https://openrouter.ai/api/v1/chat/completions"
 
 const (
@@ -34,6 +28,12 @@ const (
 // configurada ni en el Translator ni en la variable de entorno.
 var ErrMissingAPIKey = errors.New(
 	"translate: falta la API key de OpenRouter; seteá la variable de entorno OPENROUTER_API_KEY con una key válida de https://openrouter.ai/keys",
+)
+
+// ErrMissingModel: no hay modelo por defecto, porque los ids de OpenRouter se
+// retiran y uno fijo acaba fallando.
+var ErrMissingModel = errors.New(
+	"translate: falta OPENROUTER_MODEL; elegí un id de https://openrouter.ai/models (podés validarlo con \"blackarch-cli doctor --online\")",
 )
 
 // systemPrompt instruye al modelo para traducir preservando literales
@@ -155,7 +155,11 @@ func (t *Translator) Chat(ctx context.Context, systemPrompt, userPrompt string) 
 	if apiKey == "" {
 		return "", ErrMissingAPIKey
 	}
-	return t.callChat(ctx, apiKey, t.resolveModel(), []chatMessage{
+	model := t.resolveModel()
+	if model == "" {
+		return "", ErrMissingModel
+	}
+	return t.callChat(ctx, apiKey, model, []chatMessage{
 		{Role: "system", Content: systemPrompt}, {Role: "user", Content: userPrompt},
 	})
 }
@@ -185,14 +189,11 @@ type chatResponse struct {
 }
 
 // resolveModel determina el modelo a usar: el del Translator, si no la
-// variable de entorno OPENROUTER_MODEL, si no defaultModel.
+// variable de entorno OPENROUTER_MODEL; vacío si no hay ninguno.
 func (t *Translator) resolveModel() string {
 	model := t.Model
 	if model == "" {
 		model = os.Getenv("OPENROUTER_MODEL")
-	}
-	if model == "" {
-		model = defaultModel
 	}
 	return model
 }
@@ -291,6 +292,9 @@ func (t *Translator) doRequest(ctx context.Context, apiKey string, payload []byt
 
 	if resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500 {
 		return "", true, fmt.Errorf("translate: OpenRouter respondió HTTP %d", resp.StatusCode)
+	}
+	if resp.StatusCode == http.StatusNotFound {
+		return "", false, fmt.Errorf("translate: OpenRouter respondió HTTP 404: el modelo no está disponible; revisá OPENROUTER_MODEL")
 	}
 	if resp.StatusCode != http.StatusOK {
 		return "", false, fmt.Errorf("translate: OpenRouter respondió HTTP %d", resp.StatusCode)
